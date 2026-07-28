@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Referencia — configuration.nix y opciones NixOS</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/themes/prism-okaidia.min.css">
+  <link rel="stylesheet" href="../assets/teach.css">
+</head>
+<body>
+<main>
+  <p class="kicker">Referencia rápida</p>
+  <h1><code>configuration.nix</code> y opciones NixOS</h1>
+  <p class="subtitle">Anatomía, consulta y evaluación segura de una configuración NixOS normal.</p>
+
+  <section class="card" id="forma">
+    <h2>Forma mínima de un módulo</h2>
+    <pre><code class="language-nix">{ config, pkgs, lib, ... }:
+{
+  networking.hostName = "homeserver";
+}</code></pre>
+    <ul class="checklist">
+      <li>El archivo produce una función que devuelve un attribute set.</li>
+      <li>El module system llama la función y combina su resultado con otros módulos.</li>
+      <li><code>...</code> acepta argumentos adicionales proporcionados por el evaluador.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="argumentos">
+    <h2>Argumentos comunes</h2>
+    <ul class="checklist">
+      <li><code>config</code>: valores finales de todas las opciones combinadas.</li>
+      <li><code>pkgs</code>: paquetes disponibles para el sistema evaluado.</li>
+      <li><code>lib</code>: helpers del Nixpkgs module system.</li>
+      <li>Un módulo no necesita nombrar argumentos que no usa; puede comenzar con <code>{ ... }:</code>.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="opciones">
+    <h2>Definir una opción no es inventar un atributo</h2>
+    <pre><code class="language-nix">services.openssh.enable = true;
+networking.firewall.allowedTCPPorts = [ 22 ];</code></pre>
+    <p>Los módulos de NixOS declararon previamente esos paths, sus tipos, defaults y descripciones. Consulta <a href="https://search.nixos.org/options">NixOS Search — Options</a> antes de añadir una opción.</p>
+  </section>
+
+  <section class="card" id="flujo">
+    <h2>Flujo de evaluación</h2>
+    <pre><code class="language-plaintext">módulos -> declaraciones y definiciones -> merge y tipos -> config final</code></pre>
+    <p>Una expresión puede ser válida en el lenguaje Nix y aun así ser rechazada por el tipo de una opción NixOS.</p>
+  </section>
+
+  <section class="card" id="state-version">
+    <h2><code>system.stateVersion</code>: regla de seguridad</h2>
+    <ul class="checklist">
+      <li>Conserva defaults compatibles con la instalación original.</li>
+      <li>No indica qué versión de NixOS está instalada.</li>
+      <li>No la aumentes mecánicamente al actualizar paquetes o canales.</li>
+      <li>Cámbiala solo como una migración deliberada basada en release notes.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="evaluar">
+    <h2>Evaluar el laboratorio sin activar un sistema</h2>
+    <pre><code class="language-bash">cd /workspace/lab/lesson-0004
+nix-instantiate --eval --strict evaluate.nix</code></pre>
+    <p>Este comando evalúa valores. No ejecuta <code>nixos-rebuild</code>, no activa una generación y no modifica el servidor.</p>
+  </section>
+
+  <section class="card" id="errores">
+    <h2>Lectura mínima de un error de opción</h2>
+    <ol class="checklist">
+      <li>Localiza el attribute path mencionado.</li>
+      <li>Identifica el valor definido y su archivo de origen.</li>
+      <li>Compara el tipo recibido con el tipo esperado.</li>
+      <li>Corrige el valor y vuelve a evaluar.</li>
+    </ol>
+  </section>
+
+  <section class="card small">
+    <h2>Fuentes primarias</h2>
+    <ul>
+      <li><a href="https://nixos.org/manual/nixos/stable/#sec-writing-modules">NixOS Manual — Writing NixOS Modules</a></li>
+      <li><a href="https://search.nixos.org/options">NixOS Search — Options</a></li>
+    </ul>
+  </section>
+
+  <nav aria-label="Referencias relacionadas">
+    <a href="./0004-funciones-argumentos-imports-cheatsheet.html">← Funciones e imports</a>
+    · <a href="../lessons/0004-leer-y-evaluar-configuration-nix.html">Lección 0004</a>
+  </nav>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/prism.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>
