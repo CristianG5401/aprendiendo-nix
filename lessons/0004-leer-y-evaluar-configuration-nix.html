@@ -32,10 +32,14 @@
       <li>¿Qué hace y qué valor devuelve <code>import ./archivo.nix</code>?</li>
       <li>Si ese valor es una función, ¿qué ocurre al escribir un attribute set justo después?</li>
     </ol>
-    <button onclick="document.querySelector('#a0').style.display='block'">Mostrar respuesta 1</button>
-    <p id="a0" class="answer"><code>import ./archivo.nix</code> evalúa el archivo y devuelve el valor producido por su expresión completa. No devuelve necesariamente un attribute set: el valor también puede ser una función.</p>
-    <button onclick="document.querySelector('#a1').style.display='block'">Mostrar respuesta 2</button>
-    <p id="a1" class="answer">Si el valor importado es una función, el attribute set siguiente es su argumento. Importar y aplicar son dos operaciones separadas: primero obtienes la función; después la llamas.</p>
+    <details>
+      <summary>Mostrar respuesta</summary>
+      <p id="a0"><code>import ./archivo.nix</code> evalúa el archivo y devuelve el valor producido por su expresión completa. No devuelve necesariamente un attribute set: el valor también puede ser una función.</p>
+    </details>
+    <details>
+      <summary>Mostrar respuesta</summary>
+      <p id="a1">Si el valor importado es una función, el attribute set siguiente es su argumento. Importar y aplicar son dos operaciones separadas: primero obtienes la función; después la llamas.</p>
+    </details>
   </section>
 
   <section id="read-module" class="card">
@@ -79,21 +83,24 @@ evaluateNixOS {
     <p>Antes de ejecutar, predice qué devolverá <code>builtins.typeOf</code> para el valor importado.</p>
     <pre><code class="language-bash">nix-instantiate --eval --expr \
   'builtins.typeOf (import &lt;nixpkgs/nixos&gt;)'</code></pre>
-    <button onclick="document.querySelector('#a2').style.display='block'">Mostrar respuesta</button>
-    <p id="a2" class="answer">Devuelve <code>"lambda"</code>: <code>import &lt;nixpkgs/nixos&gt;</code> produce una función. El attribute set con <code>configuration</code> es la aplicación separada de esa función.</p>
+    <details>
+      <summary>Mostrar respuesta</summary>
+      <p id="a2">Devuelve <code>"lambda"</code>: <code>import &lt;nixpkgs/nixos&gt;</code> produce una función. El attribute set con <code>configuration</code> es la aplicación separada de esa función.</p>
+    </details>
   </section>
 
   <section id="module-system" class="card">
     <h2>6. Modelo mental del module system</h2>
-    <p>Un <strong>module</strong> participa en la configuración. Puede declarar una <strong>option</strong> —su nombre, tipo, default y descripción— y puede aportar una <strong>definition</strong>, es decir, un valor para una option. Un <strong>default</strong> es el valor efectivo cuando no aportas otra definition.</p>
+    <p>Un <strong>module</strong> participa en la configuración. Puede declarar una <strong>option</strong> —su nombre y tipo; también puede incluir un default y una descripción— y puede aportar una <strong>definition</strong>, es decir, un valor para una option. Un <strong>default</strong> es el valor efectivo cuando no aportas otra definition.</p>
+    <p>Si una option no tiene default ni ninguna definition, intentar usar su valor puede fallar.</p>
     <pre><code class="language-plaintext">módulos
-  ├─ declaran options: nombre, tipo, default y descripción
+  ├─ declaran options: nombre y tipo; pueden incluir default y descripción
   └─ aportan definitions: valores para esas options
              ↓
        combinación y validación
              ↓
           config final</code></pre>
-    <p>El module system reúne las definitions, las combina según las reglas del tipo de cada option y valida que el resultado tenga el tipo declarado. <code>config</code> es el attribute set final producido por ese proceso.</p>
+    <p>El module system reúne las definitions, las combina según las reglas del tipo de cada option y realiza la validación de tipos: comprueba que el resultado tenga el tipo declarado. <code>config</code> es el attribute set final producido por ese proceso.</p>
     <pre><code class="language-plaintext">Option:     services.openssh.enable
 Definition: services.openssh.enable = true;
 Final:      evaluatedSystem.config.services.openssh.enable</code></pre>
@@ -102,9 +109,14 @@ Final:      evaluatedSystem.config.services.openssh.enable</code></pre>
 
   <section id="javascript-analogy" class="card">
     <h2>7. Una analogía limitada con TypeScript</h2>
-    <pre><code class="language-javascript">type ServerConfig = {
+    <pre><code class="language-typescript">type ServerConfig = {
   sshEnabled: boolean;
   allowedTCPPorts: number[];
+};
+
+type ServerDefinitions = {
+  sshEnabled?: unknown;
+  allowedTCPPorts?: unknown;
 };
 
 const defaults: ServerConfig = {
@@ -112,12 +124,36 @@ const defaults: ServerConfig = {
   allowedTCPPorts: [],
 };
 
-const definitions: Partial&lt;ServerConfig&gt; = {
-  sshEnabled: true,
-};
+function evaluateConfig(definitions: ServerDefinitions): ServerConfig {
+  const merged = { ...defaults, ...definitions };
+  const sshEnabled = merged.sshEnabled;
+  const ports = merged.allowedTCPPorts;
 
-const config = { ...defaults, ...definitions };</code></pre>
-    <p>Esto solo aproxima la idea <code>defaults + definitions -&gt; resultado</code>. NixOS no hace un simple object spread: el module system no equivale a un object spread, porque cada option posee tipo, reglas de combinación y prioridades propias.</p>
+  if (typeof sshEnabled !== "boolean") {
+    throw new TypeError("sshEnabled debe ser boolean");
+  }
+
+  if (
+    !Array.isArray(ports) ||
+    !ports.every((port: unknown) =&gt;
+      typeof port === "number" &amp;&amp;
+      Number.isInteger(port) &amp;&amp;
+      port &gt;= 0 &amp;&amp;
+      port &lt;= 65535
+    )
+  ) {
+    throw new TypeError("cada port debe ser un entero entre 0 y 65535");
+  }
+
+  return { sshEnabled, allowedTCPPorts: ports };
+}
+
+const config = evaluateConfig({
+  sshEnabled: true,
+  allowedTCPPorts: [22],
+});</code></pre>
+    <p>El tipo <code>unknown</code> obliga a comprobar los valores antes de usarlos. Las anotaciones de TypeScript ayudan durante la compilación, pero por sí solas no validan datos que llegan en runtime; las comprobaciones de <code>evaluateConfig</code> sí lo hacen.</p>
+    <p>Esto solo aproxima la idea <code>defaults + definitions -&gt; resultado</code>. NixOS no hace un simple object spread: el module system no equivale a un object spread. La analogía tampoco modela las prioridades de NixOS ni las reglas de combinación propias de cada option.</p>
   </section>
 
   <section id="read-configuration" class="card">
@@ -161,14 +197,17 @@ in
     <p>Antes de ejecutar, escribe tu predicción para <code>allowedTCPPorts</code>, <code>hostName</code>, <code>sshEnabled</code> y <code>timeZone</code>. Después evalúa dentro del contenedor:</p>
     <pre><code class="language-bash">cd /workspace/lab/lesson-0004
 nix-instantiate --eval --strict evaluate.nix</code></pre>
-    <p>Salida canónica:</p>
-    <pre><code class="language-plaintext">{ allowedTCPPorts = [ 22 ]; hostName = "homeserver-lab"; sshEnabled = true; timeZone = "America/Bogota"; }</code></pre>
+    <details>
+      <summary>Comparar después de ejecutar</summary>
+      <pre><code class="language-plaintext">{ allowedTCPPorts = [ 22 ]; hostName = "homeserver-lab"; sshEnabled = true; timeZone = "America/Bogota"; }</code></pre>
+    </details>
   </section>
 
   <section id="default-exercise" class="exercise">
     <h2>11. Observa un default sin editar el caso canónico</h2>
     <p><code>configuration-default-ssh.nix</code> omite <code>services.openssh.enable</code>. Predice su valor efectivo antes de evaluar la variante separada:</p>
-    <pre><code class="language-bash">nix-instantiate --eval --strict --expr '
+    <pre><code class="language-bash">cd /workspace/lab/lesson-0004
+nix-instantiate --eval --strict --expr '
   let
     evaluatedSystem = import &lt;nixpkgs/nixos&gt; {
       configuration = ./configuration-default-ssh.nix;
@@ -176,14 +215,17 @@ nix-instantiate --eval --strict evaluate.nix</code></pre>
   in
   evaluatedSystem.config.services.openssh.enable
 '</code></pre>
-    <button onclick="document.querySelector('#a3').style.display='block'">Mostrar resultado</button>
-    <p id="a3" class="answer">El valor efectivo es <code>false</code>. Como esa variante no aporta una definition, el module system usa el default declarado por la option.</p>
+    <details>
+      <summary>Mostrar respuesta</summary>
+      <p id="a3">El valor efectivo es <code>false</code>. Como esa variante no aporta una definition, el module system usa el default declarado por la option.</p>
+    </details>
   </section>
 
   <section id="invalid-exercise" class="exercise">
     <h2>12. Distingue sintaxis Nix de validación NixOS</h2>
     <p>Predice dos cosas antes de ejecutar: ¿<code>[ "22" ]</code> es sintaxis Nix válida? ¿Es una definition NixOS válida para <code>networking.firewall.allowedTCPPorts</code>?</p>
-    <pre><code class="language-bash">nix-instantiate --eval --strict --expr '
+    <pre><code class="language-bash">cd /workspace/lab/lesson-0004
+nix-instantiate --eval --strict --expr '
   let
     evaluatedSystem = import &lt;nixpkgs/nixos&gt; {
       configuration = ./configuration-invalid-port.nix;
@@ -191,23 +233,27 @@ nix-instantiate --eval --strict evaluate.nix</code></pre>
   in
   evaluatedSystem.config.networking.firewall.allowedTCPPorts
 '</code></pre>
-    <button onclick="document.querySelector('#a4').style.display='block'">Cómo leer el error</button>
-    <div id="a4" class="answer">
-      <p><code>[ "22" ]</code> sí es una lista válida en el lenguaje Nix, pero no es una definition válida para esta option. El module system valida sus elementos como ports numéricos.</p>
-      <p>No necesitas copiar un stack trace dependiente de la versión. Busca tres evidencias en el mensaje:</p>
-      <ul>
-        <li>la option: <code>networking.firewall.allowedTCPPorts</code>;</li>
-        <li>el valor recibido: <code>"22"</code>;</li>
-        <li>el tipo esperado: <code>16 bit unsigned integer</code>.</li>
-      </ul>
-    </div>
+    <details>
+      <summary>Mostrar respuesta</summary>
+      <div id="a4">
+        <p><code>[ "22" ]</code> sí es una lista válida en el lenguaje Nix, pero no es una definition válida para esta option. El module system valida sus elementos como ports numéricos.</p>
+        <p>No necesitas copiar un stack trace dependiente de la versión. Busca tres evidencias en el mensaje:</p>
+        <ul>
+          <li>la option: <code>networking.firewall.allowedTCPPorts</code>;</li>
+          <li>el valor recibido: <code>"22"</code>;</li>
+          <li>el tipo esperado: <code>16 bit unsigned integer</code>.</li>
+        </ul>
+      </div>
+    </details>
   </section>
 
   <section id="final-recall" class="recall">
     <h2>Recuperación final: explica el recorrido</h2>
     <p>Sin mirar atrás, explica qué representa <code>&lt;nixpkgs/nixos&gt;</code>, por qué su import produce una función, cómo se aplica, qué diferencia hay entre una option y una definition, cómo aparece <code>config</code> y por qué la lista de strings falla.</p>
-    <button onclick="document.querySelector('#a5').style.display='block'">Mostrar respuesta razonada</button>
-    <p id="a5" class="answer"><code>&lt;nixpkgs/nixos&gt;</code> resuelve el directorio <code>nixos</code> de la entrada <code>nixpkgs</code> del search path e importar ese directorio evalúa su <code>default.nix</code>, que devuelve una función. La aplicamos al attribute set que señala <code>configuration.nix</code>. Sus assignments aportan definitions para options ya declaradas. El module system reúne los módulos, combina sus definitions según cada option, aplica defaults y valida tipos; el resultado queda en <code>evaluatedSystem.config</code>. Por eso <code>[ "22" ]</code> es Nix válido, pero falla al no satisfacer el tipo declarado para los ports.</p>
+    <details>
+      <summary>Mostrar respuesta</summary>
+      <p id="a5"><code>&lt;nixpkgs/nixos&gt;</code> resuelve el directorio <code>nixos</code> de la entrada <code>nixpkgs</code> del search path e importar ese directorio evalúa su <code>default.nix</code>, que devuelve una función. La aplicamos al attribute set que señala <code>configuration.nix</code>. Sus assignments aportan definitions para options ya declaradas. El module system reúne los módulos, combina sus definitions según cada option, aplica defaults disponibles y valida tipos; el resultado queda en <code>evaluatedSystem.config</code>. Por eso <code>[ "22" ]</code> es Nix válido, pero falla al no satisfacer el tipo declarado para los ports.</p>
+    </details>
   </section>
 
   <section id="safety-next-step" class="card">

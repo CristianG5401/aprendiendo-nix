@@ -83,16 +83,27 @@ if invalid_lesson_0004_port_output="$(nix-instantiate --eval --strict --expr '
   exit 1
 fi
 
-case "$invalid_lesson_0004_port_output" in
-  *networking.firewall.allowedTCPPorts*)
-    echo "Invalid port rejected at networking.firewall.allowedTCPPorts."
-    ;;
-  *)
-    echo "Lesson 0004 invalid-port error did not identify the expected option." >&2
-    printf '%s\n' "$invalid_lesson_0004_port_output" >&2
-    exit 1
-    ;;
-esac
+assert_invalid_port_error_contains() {
+  invalid_port_expected_text="$1"
+  invalid_port_evidence_name="$2"
+
+  case "$invalid_lesson_0004_port_output" in
+    *"$invalid_port_expected_text"*)
+      ;;
+    *)
+      printf 'Lesson 0004 invalid-port error did not include the expected %s: %s\n' \
+        "$invalid_port_evidence_name" "$invalid_port_expected_text" >&2
+      printf '%s\n' "$invalid_lesson_0004_port_output" >&2
+      exit 1
+      ;;
+  esac
+}
+
+assert_invalid_port_error_contains 'networking.firewall.allowedTCPPorts' 'option'
+assert_invalid_port_error_contains '"22"' 'value'
+assert_invalid_port_error_contains '16 bit unsigned integer' 'type'
+
+echo "Invalid port rejected with option, value and expected type evidence."
 
 echo
 

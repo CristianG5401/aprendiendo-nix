@@ -75,7 +75,7 @@ La lección seguirá una narración progresiva:
 2. Mostrar completa la expresión `import <nixpkgs/nixos> { ... }` como el
    problema que la lección aprenderá a leer.
 3. Desarmar la expresión de izquierda a derecha.
-4. Construir el modelo de module, option, definition, default, merge y
+4. Construir el modelo de module, option, definition, default opcional, merge y
    validación.
 5. Volver a `evaluate.nix` y explicar cada línea con el nuevo modelo.
 6. Predecir y ejecutar evaluaciones controladas.
@@ -159,7 +159,7 @@ Usar este flujo como referencia recurrente:
 
 ```text
 módulos
-  |- declaran options: nombre, tipo, default y descripción
+  |- declaran options: nombre y tipo; pueden incluir default y descripción
   `- aportan definitions: valores para esas options
              |
              v
@@ -169,18 +169,24 @@ módulos
           config final
 ```
 
+Una option declaration puede incluir un default, pero no está obligada a
+tenerlo. Si una option no tiene default ni ninguna definition, intentar usar su
+valor puede fallar.
+
 Se explicará que no todas las options se combinan como un attribute set con
 `//`: cada option tiene un tipo y reglas de combinación controladas por el
 module system.
 
 ### 7. Analogía JavaScript/TypeScript
 
-Incluir una analogía compacta con una función que recibe una configuración,
-aplica defaults, valida tipos y devuelve un resultado normalizado.
+Incluir una analogía compacta en un bloque `language-typescript`, con una
+función `evaluateConfig(definitions)` que aplica defaults, valida en runtime
+`sshEnabled` y cada port, y devuelve un resultado normalizado. Aclarar que las
+anotaciones de TypeScript por sí solas no validan datos recibidos en runtime.
 
 La lección marcará expresamente el límite de la analogía: el module system no
-es solo object spread. Las options tienen declaraciones, tipos, defaults,
-prioridades y reglas de combinación propias.
+es solo object spread. La función no modela las prioridades de NixOS ni las
+reglas de combinación propias de cada option.
 
 ### 8. Regresar a `evaluate.nix`
 
@@ -206,6 +212,9 @@ nix-instantiate --eval --strict evaluate.nix
 ```
 
 Después se comparará la predicción con la salida canónica.
+La salida permanecerá oculta en un disclosure nativo
+`<details><summary>Comparar después de ejecutar</summary>...` para no adelantar
+la respuesta.
 
 ### 10. Experimentos reproducibles
 
@@ -216,9 +225,10 @@ el archivo canónico:
 - una variante con `networking.firewall.allowedTCPPorts = [ "22" ];` para
   producir un error de tipo deliberado.
 
-Los comandos de la lección evaluarán cada variante de manera independiente. El
-experimento del default deberá mostrar el valor efectivo. El error se leerá en
-tres capas:
+Los dos bloques Bash comenzarán con
+`cd /workspace/lab/lesson-0004`, de modo que cada experimento pueda copiarse y
+ejecutarse de manera independiente. El experimento del default deberá mostrar
+el valor efectivo. El error se leerá en tres capas:
 
 1. la option que falló;
 2. el valor que recibió;
@@ -251,7 +261,11 @@ separación de capacidades mediante `imports` seguirá siendo el tema siguiente.
 
 Reescribir la explicación siguiendo la estructura aprobada. Conservar el CSS
 compartido, Prism 1.30.0, las clases de lenguaje explícitas, la navegación y las
-fuentes oficiales.
+fuentes oficiales. Las seis respuestas usarán disclosures nativos
+`<details><summary>Mostrar respuesta</summary>...` y conservarán IDs únicos
+`a0` a `a5` en su contenido. Ese contenido no usará `class="answer"`, que el
+CSS compartido oculta. No habrá `onclick` ni manipulación manual de
+`style.display`.
 
 ### `reference/0005-configuration-nix-cheatsheet.html`
 
@@ -259,7 +273,7 @@ Ampliar únicamente con:
 
 - el pipeline completo de evaluación;
 - la descomposición compacta de `import <nixpkgs/nixos> { ... }`;
-- un glosario breve de module, option, definition y `config`.
+- un glosario breve de module, option, definition, default opcional y `config`.
 
 La referencia seguirá siendo una cheatsheet y no repetirá el recorrido guiado.
 
@@ -278,7 +292,10 @@ Mantener la comprobación exacta del resultado canónico y añadir:
 
 - una comprobación del default observado;
 - una comprobación de que la configuración inválida falla;
-- una comprobación de que el error identifica la option esperada.
+- comprobaciones independientes de que el stderr identifica la option
+  `networking.firewall.allowedTCPPorts`, el valor `"22"` y el tipo
+  `16 bit unsigned integer`; si falta una evidencia, la prueba imprimirá un
+  mensaje útil y el stderr capturado.
 
 No se modificarán `START-HERE.md`, la numeración del curso ni el siguiente tema.
 
@@ -304,12 +321,15 @@ La implementación se comprobará mediante:
 - fallo esperado de la variante con tipo incorrecto;
 - ejecución completa de `lab/smoke-test.sh` dentro de Docker;
 - validación de enlaces locales y estructura HTML;
-- comprobación de clases Prism explícitas;
+- comprobación de disclosures nativos, IDs únicos y ausencia de contenido
+  oculto o handlers inline;
+- comprobación de clases Prism explícitas, incluido `language-typescript`;
 - `git diff --check`.
 
-Si el contenedor no está activo, se iniciará únicamente para la verificación y
-se detendrá al finalizar. Los errores de acceso al Docker socket se tratarán
-como un bloqueo de infraestructura, no como un fallo del contenido.
+Docker ya estaba activo antes de esta verificación. Si el servicio Nix necesita
+iniciarse para ejecutar las pruebas, se dejará activo al finalizar y no se
+ejecutará `docker compose down`. Los errores de acceso al Docker socket se
+tratarán como un bloqueo de infraestructura, no como un fallo del contenido.
 
 ## Criterios de aceptación
 
@@ -317,16 +337,20 @@ La ampliación estará completa cuando:
 
 1. un lector pueda explicar cada parte de
    `import <nixpkgs/nixos> { configuration = ...; }`;
-2. la lección distinga con ejemplos module, option, definition, default y
-   `config`;
-3. la analogía JavaScript/TypeScript ayude sin presentar object spread como una
-   equivalencia semántica;
+2. la lección distinga con ejemplos module, option, definition, default
+   opcional y `config`, y explique el caso sin default ni definition;
+3. la analogía TypeScript aplique defaults, valide datos en runtime y ayude sin
+   presentar object spread como una equivalencia semántica ni modelar
+   prioridades o merges por option;
 4. cada etapa importante incluya predicción o recuperación activa;
-5. los experimentos de default y error sean reproducibles sin alterar el caso
-   canónico;
-6. el smoke test valide tanto el resultado correcto como el fallo esperado;
+5. los experimentos de default y error sean copiables de forma independiente
+   sin alterar el caso canónico;
+6. el smoke test valide tanto el resultado correcto como las tres evidencias
+   del fallo esperado;
 7. quede clara la diferencia entre evaluar, construir y activar;
-8. no se introduzcan internals ni temas avanzados fuera del alcance aprobado.
+8. no se introduzcan internals ni temas avanzados fuera del alcance aprobado;
+9. las respuestas y la salida canónica permanezcan ocultas mediante
+   disclosures nativos accesibles, sin JavaScript inline.
 
 ## Fuentes primarias
 

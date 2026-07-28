@@ -19,11 +19,11 @@
 - Conservar exactamente `system.stateVersion = "24.11"` como fixture del laboratorio y advertir que no se copie sobre un host existente.
 - No ejecutar SSH, `nixos-rebuild`, construcción ni activación de sistemas.
 - Mantener intactos `START-HERE.md`, `RESOURCES.md`, la numeración y el siguiente tema del curso.
-- Reutilizar `../assets/teach.css`; fijar Prism en 1.30.0 y declarar `language-nix`, `language-bash`, `language-javascript` o `language-plaintext` en cada bloque.
+- Reutilizar `../assets/teach.css`; fijar Prism en 1.30.0 y declarar `language-nix`, `language-bash`, `language-typescript` o `language-plaintext` en cada bloque.
 - No crear un learning record: publicar contenido no demuestra aprendizaje.
 - Preservar cambios ajenos si aparecen; verificar rama y worktree antes de cada commit.
-- Si el contenedor ya estaba activo, no detenerlo. Si la ejecución tuvo que iniciarlo, detenerlo después de la verificación final.
-- Implementar en commits pequeños y convencionales sobre la rama confirmada; no hacer push, merge ni limpieza de ramas.
+- Docker ya estaba activo antes de esta verificación. Si el servicio Nix necesita iniciarse, dejarlo activo al terminar y no ejecutar `docker compose down`.
+- Conservar los commits convencionales de Tasks 1–3 y agrupar esta única ola de correcciones finales en un commit convencional; no hacer push, merge ni limpieza de ramas.
 
 ---
 
@@ -48,7 +48,7 @@
 
 **Interfaces:**
 - Consumes: `<nixpkgs/nixos>` resuelto por el `NIX_PATH` del contenedor y módulos NixOS recibidos mediante `configuration`.
-- Produces: import type `"lambda"`, default SSH `false`, salida canónica existente y un fallo cuyo texto contiene `networking.firewall.allowedTCPPorts`.
+- Produces: import type `"lambda"`, default SSH `false`, salida canónica existente y un fallo cuyo stderr contiene por separado `networking.firewall.allowedTCPPorts`, `"22"` y `16 bit unsigned integer`.
 
 - [ ] **Step 1: Confirmar rama, worktree y estado del laboratorio**
 
@@ -66,7 +66,8 @@ Expected: la rama coincide con la rama aprobada para ejecutar el plan; revisar c
 docker compose -f lab/docker-compose.yml up -d
 ```
 
-Registrar si fue necesario iniciarlo para saber si debe detenerse al final.
+Dejar el servicio activo después de la verificación, incluso si fue necesario
+iniciarlo en este paso.
 
 - [ ] **Step 2: Añadir primero las comprobaciones que dependen de los fixtures aún inexistentes**
 
@@ -128,16 +129,27 @@ if invalid_lesson_0004_port_output="$(nix-instantiate --eval --strict --expr '
   exit 1
 fi
 
-case "$invalid_lesson_0004_port_output" in
-  *networking.firewall.allowedTCPPorts*)
-    echo "Invalid port rejected at networking.firewall.allowedTCPPorts."
-    ;;
-  *)
-    echo "Lesson 0004 invalid-port error did not identify the expected option." >&2
-    printf '%s\n' "$invalid_lesson_0004_port_output" >&2
-    exit 1
-    ;;
-esac
+assert_invalid_port_error_contains() {
+  invalid_port_expected_text="$1"
+  invalid_port_evidence_name="$2"
+
+  case "$invalid_lesson_0004_port_output" in
+    *"$invalid_port_expected_text"*)
+      ;;
+    *)
+      printf 'Lesson 0004 invalid-port error did not include the expected %s: %s\n' \
+        "$invalid_port_evidence_name" "$invalid_port_expected_text" >&2
+      printf '%s\n' "$invalid_lesson_0004_port_output" >&2
+      exit 1
+      ;;
+  esac
+}
+
+assert_invalid_port_error_contains 'networking.firewall.allowedTCPPorts' 'option'
+assert_invalid_port_error_contains '"22"' 'value'
+assert_invalid_port_error_contains '16 bit unsigned integer' 'type'
+
+echo "Invalid port rejected with option, value and expected type evidence."
 ```
 
 Actualizar el mensaje final a:
@@ -262,7 +274,7 @@ git commit -m "test(course): add lesson 0004 module cases"
 
 **Interfaces:**
 - Consumes: los cuatro comportamientos verificados por Task 1 y los conocimientos previos de `import`, funciones y attribute sets.
-- Produces: una página autocontenida con doce etapas, respuestas desplegables únicas y comandos que apuntan a fixtures reproducibles.
+- Produces: una página autocontenida con doce etapas, seis respuestas y una salida canónica en disclosures nativos, y comandos autocontenidos que apuntan a fixtures reproducibles.
 
 - [ ] **Step 1: Ejecutar una comprobación de aceptación que falle con la lección actual**
 
@@ -270,7 +282,7 @@ Run:
 
 ```bash
 for required_pattern in 'id="lookup-path"' 'id="module-system"' 'nix-instantiate --find-file nixpkgs' 'builtins.typeOf (import &lt;nixpkgs/nixos&gt;)' 'configuration-default-ssh.nix' 'configuration-invalid-port.nix' 'evaluar ≠ construir ≠ activar'; do
-  rg -q "$required_pattern" lessons/0004-leer-y-evaluar-configuration-nix.html || exit 1
+  rg -Fq "$required_pattern" lessons/0004-leer-y-evaluar-configuration-nix.html || exit 1
 done
 ```
 
@@ -301,20 +313,24 @@ sources-navigation
 El contenido obligatorio de cada bloque es:
 
 - `mission`: mostrar el pipeline `configuration.nix -> módulos NixOS -> combinación y validación -> config final -> valores observables`; enumerar los conocimientos previos y marcar los internals fuera de alcance.
-- `recall-import`: dos preguntas antes de sus respuestas. Explicar que `import ./archivo.nix` evalúa el archivo y devuelve su valor; si el valor es una función, el attribute set siguiente es una aplicación separada. Usar respuestas `id="a0"` e `id="a1"`.
+- `recall-import`: dos preguntas antes de sus respuestas. Explicar que `import ./archivo.nix` evalúa el archivo y devuelve su valor; si el valor es una función, el attribute set siguiente es una aplicación separada. Usar disclosures nativos con `<summary>Mostrar respuesta</summary>` y contenido con `id="a0"` e `id="a1"`.
 - `read-module`: mostrar la firma completa y separar visualmente función, argumentos, attribute set devuelto y definitions. Explicar `config`, `pkgs`, `lib` y `...` sin afirmar que todos tienen que usarse.
 - `lookup-path`: explicar angle bracket syntax, `builtins.nixPath`/`NIX_PATH`, el subdirectorio `nixos`, `default.nix`, la dependencia del entorno y el límite con Flakes.
-- `apply-import`: mostrar la expresión compacta y su expansión con `let evaluateNixOS = import <nixpkgs/nixos>;`. Pedir predecir `builtins.typeOf` antes de revelar `"lambda"` mediante `id="a2"`.
-- `module-system`: definir module, option declaration, definition, default, combinación, type validation y `config`; aclarar que las reglas de combinación pertenecen al tipo de cada option y no equivalen a `//`.
+- `apply-import`: mostrar la expresión compacta y su expansión con `let evaluateNixOS = import <nixpkgs/nixos>;`. Pedir predecir `builtins.typeOf` antes de revelar `"lambda"` mediante un disclosure nativo cuyo contenido tenga `id="a2"`.
+- `module-system`: definir module, option declaration, definition, default opcional, combinación, validación de tipos y `config`; aclarar que una declaration puede incluir un default y que intentar usar una option sin default ni definition puede fallar. Las reglas de combinación pertenecen al tipo de cada option y no equivalen a `//`.
 - `javascript-analogy`: usar la analogía exacta incluida en Step 5 y explicar su límite.
 - `read-configuration`: mostrar completo el `configuration.nix` canónico; clasificar sus assignments como definitions y conservar la advertencia de `system.stateVersion`.
 - `read-evaluate`: mostrar completo y sin cambios `evaluate.nix`; explicar el binding, la aplicación, `evaluatedSystem.config`, los lados derechos y la proyección/renombre de los lados izquierdos.
-- `canonical-exercise`: pedir predicción de los cuatro valores, ejecutar `evaluate.nix` y mostrar la salida canónica.
-- `default-exercise`: pedir predecir el valor al omitir `services.openssh.enable`, ejecutar la variante separada y revelar `false` mediante `id="a3"`.
-- `invalid-exercise`: pedir predecir si `[ "22" ]` es sintaxis Nix válida y si es una definition NixOS válida; ejecutar la variante y leer option, valor y tipo mediante `id="a4"`.
-- `final-recall`: preguntar el recorrido completo y revelar una respuesta explicada mediante `id="a5"`.
+- `canonical-exercise`: pedir predicción de los cuatro valores, ejecutar `evaluate.nix` y ocultar la salida canónica en `<details><summary>Comparar después de ejecutar</summary>...`.
+- `default-exercise`: pedir predecir el valor al omitir `services.openssh.enable`, ejecutar la variante separada y revelar `false` mediante un disclosure nativo cuyo contenido tenga `id="a3"`.
+- `invalid-exercise`: pedir predecir si `[ "22" ]` es sintaxis Nix válida y si es una definition NixOS válida; ejecutar la variante y leer option, valor y tipo mediante un disclosure nativo cuyo contenido tenga `id="a4"`.
+- `final-recall`: preguntar el recorrido completo y revelar una respuesta explicada mediante un disclosure nativo cuyo contenido tenga `id="a5"`.
 - `safety-next-step`: mostrar `evaluar ≠ construir ≠ activar`, excluir SSH/`nixos-rebuild` y conservar `imports` como siguiente lección.
 - `sources-navigation`: enlazar lookup paths, `import`, basic module, module deep dive, NixOS modules, NixOS Search, referencia 0005 y lección 0003.
+
+Las seis respuestas usarán exactamente `<summary>Mostrar respuesta</summary>`.
+No quedarán `onclick`, `style.display` ni contenido con `class="answer"`, porque
+el CSS compartido oculta esa clase incluso dentro de un `<details>` abierto.
 
 - [ ] **Step 3: Usar los snippets exactos de resolución y aplicación**
 
@@ -350,13 +366,17 @@ Usar este bloque sin añadir internals:
 
 ```html
 <pre><code class="language-plaintext">módulos
-  ├─ declaran options: nombre, tipo, default y descripción
+  ├─ declaran options: nombre y tipo; pueden incluir default y descripción
   └─ aportan definitions: valores para esas options
              ↓
        combinación y validación
              ↓
           config final</code></pre>
 ```
+
+Añadir inmediatamente después: una option declaration puede incluir un
+default, pero no está obligada a tenerlo; si una option no tiene default ni
+ninguna definition, intentar usar su valor puede fallar.
 
 Añadir un ejemplo que identifique explícitamente:
 
@@ -368,12 +388,17 @@ Final:      evaluatedSystem.config.services.openssh.enable
 
 - [ ] **Step 5: Añadir la analogía TypeScript y su límite explícito**
 
-Usar exactamente:
+Usar este bloque `language-typescript`:
 
 ```html
-<pre><code class="language-javascript">type ServerConfig = {
+<pre><code class="language-typescript">type ServerConfig = {
   sshEnabled: boolean;
   allowedTCPPorts: number[];
+};
+
+type ServerDefinitions = {
+  sshEnabled?: unknown;
+  allowedTCPPorts?: unknown;
 };
 
 const defaults: ServerConfig = {
@@ -381,14 +406,41 @@ const defaults: ServerConfig = {
   allowedTCPPorts: [],
 };
 
-const definitions: Partial&lt;ServerConfig&gt; = {
-  sshEnabled: true,
-};
+function evaluateConfig(definitions: ServerDefinitions): ServerConfig {
+  const merged = { ...defaults, ...definitions };
+  const sshEnabled = merged.sshEnabled;
+  const ports = merged.allowedTCPPorts;
 
-const config = { ...defaults, ...definitions };</code></pre>
+  if (typeof sshEnabled !== "boolean") {
+    throw new TypeError("sshEnabled debe ser boolean");
+  }
+
+  if (
+    !Array.isArray(ports) ||
+    !ports.every((port: unknown) =&gt;
+      typeof port === "number" &amp;&amp;
+      Number.isInteger(port) &amp;&amp;
+      port &gt;= 0 &amp;&amp;
+      port &lt;= 65535
+    )
+  ) {
+    throw new TypeError("cada port debe ser un entero entre 0 y 65535");
+  }
+
+  return { sshEnabled, allowedTCPPorts: ports };
+}
+
+const config = evaluateConfig({
+  sshEnabled: true,
+  allowedTCPPorts: [22],
+});</code></pre>
 ```
 
-Debajo, explicar que esto solo aproxima la idea `defaults + definitions -> resultado`. NixOS no hace un simple object spread: cada option posee tipo, reglas de combinación y prioridades propias.
+Debajo, explicar que `unknown` obliga a validar antes de usar, y que las
+anotaciones de TypeScript por sí solas no validan datos en runtime. Esto solo
+aproxima la idea `defaults + definitions -> resultado`: NixOS no hace un simple
+object spread, y la función no modela las prioridades de NixOS ni las reglas de
+combinación propias de cada option.
 
 - [ ] **Step 6: Añadir comandos reproducibles para los tres ejercicios**
 
@@ -402,7 +454,8 @@ nix-instantiate --eval --strict evaluate.nix</code></pre>
 El default usa:
 
 ```html
-<pre><code class="language-bash">nix-instantiate --eval --strict --expr '
+<pre><code class="language-bash">cd /workspace/lab/lesson-0004
+nix-instantiate --eval --strict --expr '
   let
     evaluatedSystem = import &lt;nixpkgs/nixos&gt; {
       configuration = ./configuration-default-ssh.nix;
@@ -412,10 +465,18 @@ El default usa:
 '</code></pre>
 ```
 
-El error de tipo usa la misma forma con `configuration-invalid-port.nix` y termina en:
+El error de tipo usa otro bloque copiable completo:
 
-```nix
-evaluatedSystem.config.networking.firewall.allowedTCPPorts
+```html
+<pre><code class="language-bash">cd /workspace/lab/lesson-0004
+nix-instantiate --eval --strict --expr '
+  let
+    evaluatedSystem = import &lt;nixpkgs/nixos&gt; {
+      configuration = ./configuration-invalid-port.nix;
+    };
+  in
+  evaluatedSystem.config.networking.firewall.allowedTCPPorts
+'</code></pre>
 ```
 
 No mostrar un stack trace completo y dependiente de versión. Indicar que se busquen estas tres evidencias: `networking.firewall.allowedTCPPorts`, `"22"` y `16 bit unsigned integer`.
@@ -426,14 +487,27 @@ Run:
 
 ```bash
 for required_pattern in 'id="lookup-path"' 'id="module-system"' 'nix-instantiate --find-file nixpkgs' 'builtins.typeOf (import &lt;nixpkgs/nixos&gt;)' 'configuration-default-ssh.nix' 'configuration-invalid-port.nix' 'evaluar ≠ construir ≠ activar'; do
-  rg -q "$required_pattern" lessons/0004-leer-y-evaluar-configuration-nix.html || exit 1
+  rg -Fq "$required_pattern" lessons/0004-leer-y-evaluar-configuration-nix.html || exit 1
 done
 
 for answer_id in a0 a1 a2 a3 a4 a5; do
   test "$(rg -c "id=\"$answer_id\"" lessons/0004-leer-y-evaluar-configuration-nix.html)" -eq 1
 done
 
-if rg --pcre2 -U '<pre><code(?! class="language-(nix|bash|javascript|plaintext)")' lessons/0004-leer-y-evaluar-configuration-nix.html; then
+test "$(rg -c '<summary>Mostrar respuesta</summary>' lessons/0004-leer-y-evaluar-configuration-nix.html)" -eq 6
+test "$(rg -c '<summary>Comparar después de ejecutar</summary>' lessons/0004-leer-y-evaluar-configuration-nix.html)" -eq 1
+test "$(rg -Fc 'cd /workspace/lab/lesson-0004' lessons/0004-leer-y-evaluar-configuration-nix.html)" -eq 3
+
+if rg -q 'onclick=|style\.display|class="answer"' lessons/0004-leer-y-evaluar-configuration-nix.html; then
+  exit 1
+fi
+
+rg -Fq 'class="language-typescript"' lessons/0004-leer-y-evaluar-configuration-nix.html
+rg -Fq 'function evaluateConfig' lessons/0004-leer-y-evaluar-configuration-nix.html
+rg -Fq 'por sí solas no validan' lessons/0004-leer-y-evaluar-configuration-nix.html
+rg -Fq 'puede incluir un default' lessons/0004-leer-y-evaluar-configuration-nix.html
+
+if rg --pcre2 -U '<pre><code(?! class="language-(nix|bash|typescript|plaintext)")' lessons/0004-leer-y-evaluar-configuration-nix.html; then
   exit 1
 fi
 
@@ -441,7 +515,9 @@ test "$(rg -c 'prismjs@1\.30\.0' lessons/0004-leer-y-evaluar-configuration-nix.h
 git diff --check -- lessons/0004-leer-y-evaluar-configuration-nix.html
 ```
 
-Expected: exit 0, seis respuestas únicas, todos los bloques clasificados, tres recursos Prism y whitespace limpio.
+Expected: exit 0, seis respuestas y una salida canónica en disclosures nativos,
+tres comandos copiables, ninguna interacción inline, todos los bloques
+clasificados —incluido TypeScript—, tres recursos Prism y whitespace limpio.
 
 - [ ] **Step 8: Revisar y comprometer la lección**
 
@@ -477,7 +553,7 @@ Run:
 
 ```bash
 for required_pattern in 'id="import-nixos"' 'id="glosario"' 'configuration = ./configuration.nix' '&lt;nixpkgs/nixos&gt;' 'Definition'; do
-  rg -q "$required_pattern" reference/0005-configuration-nix-cheatsheet.html || exit 1
+  rg -Fq "$required_pattern" reference/0005-configuration-nix-cheatsheet.html || exit 1
 done
 ```
 
@@ -513,10 +589,14 @@ Insertar `section.card#glosario` con exactamente estas distinciones conceptuales
 
 ```text
 Module: función o attribute set que declara options y/o aporta definitions.
-Option declaration: contrato con nombre, tipo, default y reglas de combinación.
+Option declaration: contrato con nombre y tipo que puede incluir un default y reglas de combinación.
 Definition: valor aportado por un módulo para una option.
+Default: valor opcional usado cuando no existe otra definition.
 config: valores finales después de combinar y validar todos los módulos.
 ```
+
+Aclarar también que intentar usar una option sin default ni ninguna definition
+puede fallar.
 
 Actualizar `section#flujo` para mostrar:
 
@@ -552,15 +632,15 @@ Conservar la navegación local a la referencia 0004 y a la lección 0004.
 Run:
 
 ```bash
-for required_pattern in 'id="import-nixos"' 'id="glosario"' 'configuration = ./configuration.nix' '&lt;nixpkgs/nixos&gt;' 'Definition'; do
-  rg -q "$required_pattern" reference/0005-configuration-nix-cheatsheet.html || exit 1
+for required_pattern in 'id="import-nixos"' 'id="glosario"' 'configuration = ./configuration.nix' '&lt;nixpkgs/nixos&gt;' 'Definition' 'puede incluir un default' 'sin default ni ninguna definition'; do
+  rg -Fq "$required_pattern" reference/0005-configuration-nix-cheatsheet.html || exit 1
 done
 
 if rg -n 'Mostrar respuesta|onclick=|id="a[0-9]' reference/0005-configuration-nix-cheatsheet.html; then
   exit 1
 fi
 
-if rg --pcre2 -U '<pre><code(?! class="language-(nix|bash|javascript|plaintext)")' reference/0005-configuration-nix-cheatsheet.html; then
+if rg --pcre2 -U '<pre><code(?! class="language-(nix|bash|typescript|plaintext)")' reference/0005-configuration-nix-cheatsheet.html; then
   exit 1
 fi
 
@@ -619,7 +699,8 @@ Run:
 docker compose -f lab/docker-compose.yml exec -T nix sh /workspace/lab/smoke-test.sh
 ```
 
-Expected: exit 0; se imprimen la salida canónica, `"lambda"`, `false`, el rechazo de la option inválida y el mensaje final actualizado.
+Expected: exit 0; se imprimen la salida canónica, `"lambda"`, `false` y la
+confirmación de que el stderr del puerto inválido contiene option, valor y tipo.
 
 - [ ] **Step 3: Comprobar estructura, enlaces y seguridad del HTML**
 
@@ -630,29 +711,56 @@ test -f reference/0005-configuration-nix-cheatsheet.html
 test -f lessons/0003-componer-y-consultar-configuraciones-nix.html
 test -f reference/0004-funciones-argumentos-imports-cheatsheet.html
 
-rg -q 'href="../reference/0005-configuration-nix-cheatsheet.html"' lessons/0004-leer-y-evaluar-configuration-nix.html
-rg -q 'href="0003-componer-y-consultar-configuraciones-nix.html"' lessons/0004-leer-y-evaluar-configuration-nix.html
-rg -q 'href="../lessons/0004-leer-y-evaluar-configuration-nix.html"' reference/0005-configuration-nix-cheatsheet.html
-rg -q 'href="./0004-funciones-argumentos-imports-cheatsheet.html"' reference/0005-configuration-nix-cheatsheet.html
+rg -Fq 'href="../reference/0005-configuration-nix-cheatsheet.html"' lessons/0004-leer-y-evaluar-configuration-nix.html
+rg -Fq 'href="0003-componer-y-consultar-configuraciones-nix.html"' lessons/0004-leer-y-evaluar-configuration-nix.html
+rg -Fq 'href="../lessons/0004-leer-y-evaluar-configuration-nix.html"' reference/0005-configuration-nix-cheatsheet.html
+rg -Fq 'href="./0004-funciones-argumentos-imports-cheatsheet.html"' reference/0005-configuration-nix-cheatsheet.html
+
+for answer_id in a0 a1 a2 a3 a4 a5; do
+  test "$(rg -c "id=\"$answer_id\"" lessons/0004-leer-y-evaluar-configuration-nix.html)" -eq 1
+done
+
+test "$(rg -c '<summary>Mostrar respuesta</summary>' lessons/0004-leer-y-evaluar-configuration-nix.html)" -eq 6
+test "$(rg -c '<summary>Comparar después de ejecutar</summary>' lessons/0004-leer-y-evaluar-configuration-nix.html)" -eq 1
+test "$(rg -Fc 'cd /workspace/lab/lesson-0004' lessons/0004-leer-y-evaluar-configuration-nix.html)" -eq 3
+
+if rg -q 'onclick=|style\.display|class="answer"' lessons/0004-leer-y-evaluar-configuration-nix.html; then
+  exit 1
+fi
+
+rg -Fq 'class="language-typescript"' lessons/0004-leer-y-evaluar-configuration-nix.html
+if rg --pcre2 -U '<pre><code(?! class="language-(nix|bash|typescript|plaintext)")' lessons/0004-leer-y-evaluar-configuration-nix.html reference/0005-configuration-nix-cheatsheet.html; then
+  exit 1
+fi
+
+test "$(rg -c 'prismjs@1\.30\.0' lessons/0004-leer-y-evaluar-configuration-nix.html)" -eq 3
+test "$(rg -c 'prismjs@1\.30\.0' reference/0005-configuration-nix-cheatsheet.html)" -eq 3
 
 if rg --pcre2 -U '<pre><code class="language-bash">[^<]*(ssh |nixos-rebuild|nix build)' lessons/0004-leer-y-evaluar-configuration-nix.html; then
   exit 1
 fi
 ```
 
-Expected: exit 0; los cuatro enlaces locales resuelven y ningún bloque operacional activa o construye un sistema.
+Expected: exit 0; los cuatro enlaces locales resuelven, las respuestas y la
+salida usan disclosures nativos, los experimentos son copiables, Prism sigue
+fijado y ningún bloque operacional activa o construye un sistema.
 
 - [ ] **Step 4: Confirmar cobertura del modelo mental**
 
 Run:
 
 ```bash
-for term in 'module' 'option' 'definition' 'default' 'config final' 'type validation' 'NIX_PATH' 'default.nix' 'evaluar ≠ construir ≠ activar'; do
-  rg -qi "$term" lessons/0004-leer-y-evaluar-configuration-nix.html || exit 1
+for term in 'module' 'option' 'definition' 'default' 'config final' 'validación de tipos' 'NIX_PATH' 'default.nix' 'evaluar ≠ construir ≠ activar'; do
+  rg -Fqi "$term" lessons/0004-leer-y-evaluar-configuration-nix.html || exit 1
 done
 
-rg -q 'object spread' lessons/0004-leer-y-evaluar-configuration-nix.html
-rg -q 'no es.*object spread\|no equivale.*object spread' lessons/0004-leer-y-evaluar-configuration-nix.html
+rg -Fq 'object spread' lessons/0004-leer-y-evaluar-configuration-nix.html
+rg -q 'no es.*object spread|no equivale.*object spread' lessons/0004-leer-y-evaluar-configuration-nix.html
+rg -Fq 'puede incluir un default' lessons/0004-leer-y-evaluar-configuration-nix.html
+rg -Fq 'sin default ni ninguna definition' reference/0005-configuration-nix-cheatsheet.html
+rg -Fq 'por sí solas no validan' lessons/0004-leer-y-evaluar-configuration-nix.html
+rg -Fq 'prioridades de NixOS' lessons/0004-leer-y-evaluar-configuration-nix.html
+rg -Fq 'reglas de combinación propias de cada option' lessons/0004-leer-y-evaluar-configuration-nix.html
 ```
 
 Expected: exit 0; aparecen todos los conceptos y el límite de la analogía es explícito.
@@ -663,19 +771,17 @@ Run:
 
 ```bash
 git diff 77c5b24 -- START-HERE.md RESOURCES.md lab/lesson-0004/configuration.nix lab/lesson-0004/evaluate.nix
+git diff --check
 git diff --check 77c5b24..HEAD
 git status --short
-git log --oneline --decorate -5
+git log --oneline --decorate -6
 ```
 
-Expected: el primer comando no imprime cambios; `git diff --check` no informa errores; el worktree está limpio y el historial contiene los tres commits de Tasks 1–3 después del plan aprobado.
+Expected: el primer comando no imprime cambios; ambos `git diff --check` no
+informan errores; el worktree está limpio y el historial contiene los tres
+commits de Tasks 1–3 y el único commit de correcciones finales.
 
-- [ ] **Step 6: Detener el laboratorio solo si esta ejecución lo inició**
+- [ ] **Step 6: Conservar activo el laboratorio**
 
-Si Step 1 de Task 1 requirió `docker compose ... up -d`, ejecutar:
-
-```bash
-docker compose -f lab/docker-compose.yml down
-```
-
-Si el servicio ya estaba activo antes de ejecutar el plan, dejarlo activo y no ejecutar `down`.
+Docker estaba activo antes de esta verificación. No ejecutar
+`docker compose down`; dejar el servicio Nix activo al terminar.

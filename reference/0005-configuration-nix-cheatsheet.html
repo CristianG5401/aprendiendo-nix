@@ -57,15 +57,16 @@ evaluateNixOS {
     <h2>Definir una opción no es inventar un atributo</h2>
     <pre><code class="language-nix">services.openssh.enable = true;
 networking.firewall.allowedTCPPorts = [ 22 ];</code></pre>
-    <p>Los módulos de NixOS declararon previamente esos paths, sus tipos, defaults y descripciones. Consulta <a href="https://search.nixos.org/options">NixOS Search — Options</a> antes de añadir una opción.</p>
+    <p>Los módulos de NixOS declararon previamente esos paths y sus tipos. Cada declaration puede incluir un default y una descripción. Intentar usar una option sin default ni ninguna definition puede fallar. Consulta <a href="https://search.nixos.org/options">NixOS Search — Options</a> antes de añadir una opción.</p>
   </section>
 
   <section class="card" id="glosario">
     <h2>Glosario del module system</h2>
     <ul class="checklist">
       <li><strong>Module:</strong> función o attribute set que declara options y/o aporta definitions.</li>
-      <li><strong>Option declaration:</strong> contrato con nombre, tipo, default y reglas de combinación.</li>
+      <li><strong>Option declaration:</strong> contrato con nombre y tipo que puede incluir un default y reglas de combinación.</li>
       <li><strong>Definition:</strong> valor aportado por un módulo para una option.</li>
+      <li><strong>Default:</strong> valor opcional usado cuando no existe otra definition.</li>
       <li><strong>config:</strong> valores finales después de combinar y validar todos los módulos.</li>
     </ul>
   </section>
