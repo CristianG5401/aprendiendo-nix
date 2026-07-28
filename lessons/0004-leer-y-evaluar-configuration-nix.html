@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>0004 — Leer y evaluar tu primera configuration.nix</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/themes/prism-okaidia.min.css">
+  <link rel="stylesheet" href="../assets/teach.css">
+</head>
+<body>
+<main>
+  <p class="kicker">Lección 0004 · NixOS normal</p>
+  <h1>Leer y evaluar tu primera <code>configuration.nix</code></h1>
+  <p class="subtitle">Objetivo: reconocer un módulo NixOS, definir opciones existentes y observar sus valores evaluados sin construir ni activar un sistema.</p>
+
+  <section class="card">
+    <h2>Tu misión en esta lección</h2>
+    <p>Configurarás la identidad básica y el acceso SSH de un servidor de laboratorio. El resultado solo se evaluará dentro de Docker: no se conectará ni aplicará nada a tu servidor real.</p>
+    <p><a href="../reference/0005-configuration-nix-cheatsheet.html">Abre la referencia rápida de <code>configuration.nix</code></a>.</p>
+  </section>
+
+  <section class="recall">
+    <h2>Recuperación: ¿qué valor produce este archivo?</h2>
+    <pre><code class="language-nix">{ config, pkgs, lib, ... }:
+{
+  networking.hostName = "homeserver-lab";
+}</code></pre>
+    <p>Antes de mostrar la respuesta, recuerda cómo se leen las funciones Nix.</p>
+    <button onclick="document.querySelector('#a0').style.display='block'">Mostrar respuesta</button>
+    <p id="a0" class="answer">El archivo produce una función. El module system la llama con argumentos como <code>config</code>, <code>pkgs</code> y <code>lib</code>; la función devuelve un attribute set.</p>
+  </section>
+
+  <section class="card">
+    <h2>1. <code>configuration.nix</code> es un módulo</h2>
+    <p>Un módulo NixOS puede ser un attribute set o una función que devuelve uno. La forma de función permite que el module system proporcione valores compartidos:</p>
+    <pre><code class="language-nix">{ config, pkgs, lib, ... }:
+{
+  # Definiciones de opciones NixOS
+}</code></pre>
+    <ul class="checklist">
+      <li><code>config</code>: valores finales producidos al combinar los módulos.</li>
+      <li><code>pkgs</code>: paquetes de Nixpkgs disponibles para el sistema.</li>
+      <li><code>lib</code>: funciones auxiliares del Nixpkgs module system.</li>
+      <li><code>...</code>: acepta otros argumentos suministrados por el evaluador.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>2. Los attribute paths son opciones declaradas</h2>
+    <pre><code class="language-nix">services.openssh.enable = true;</code></pre>
+    <p>No estás inventando libremente ese path. Un módulo de NixOS declaró la opción, su tipo y su comportamiento. Tu <code>configuration.nix</code> aporta un valor.</p>
+    <p>Antes de usar una opción, búscala en <a href="https://search.nixos.org/options">NixOS Search — Options</a> y revisa su tipo, default y descripción.</p>
+  </section>
+
+  <section class="card">
+    <h2>3. Configuración del servidor de laboratorio</h2>
+    <pre><code class="language-nix">{ config, pkgs, lib, ... }:
+
+{
+  networking.hostName = "homeserver-lab";
+  time.timeZone = "America/Bogota";
+  services.openssh.enable = true;
+  networking.firewall.allowedTCPPorts = [ 22 ];
+
+  # Valor fijo para este laboratorio; no copiar sobre otro sistema.
+  system.stateVersion = "24.11";
+}</code></pre>
+    <p><code>system.stateVersion</code> conserva defaults compatibles con el momento en que nació una instalación. No representa la versión actual de NixOS y no debe aumentarse mecánicamente. En un servidor existente, conserva su valor salvo que realices una migración deliberada siguiendo las release notes.</p>
+  </section>
+
+  <section class="card">
+    <h2>4. Cómo <code>evaluate.nix</code> observa <code>config</code></h2>
+    <p>Este es el archivo completo que ejecuta el comando de la lección:</p>
+    <pre><code class="language-nix">let
+  evaluatedSystem = import &lt;nixpkgs/nixos&gt; {
+    configuration = ./configuration.nix;
+  };
+in
+{
+  allowedTCPPorts = evaluatedSystem.config.networking.firewall.allowedTCPPorts;
+  hostName = evaluatedSystem.config.networking.hostName;
+  sshEnabled = evaluatedSystem.config.services.openssh.enable;
+  timeZone = evaluatedSystem.config.time.timeZone;
+}</code></pre>
+    <p><code>evaluatedSystem</code> contiene el resultado de evaluar los módulos NixOS, incluido <code>evaluatedSystem.config</code>. A la derecha, cada línea lee la ruta original de una opción; a la izquierda, proyecta o renombra ese valor para formar el resultado didáctico de cuatro valores.</p>
+    <p>El archivo no crea una configuración nueva ni activa nada: solo consulta los valores ya evaluados. No usa SSH, <code>nixos-rebuild</code>, activación ni un servidor real.</p>
+  </section>
+
+  <section class="exercise">
+    <h2>5. Ejercicio: predice y evalúa</h2>
+    <p>Sin ejecutar Nix, predice <code>allowedTCPPorts</code>, <code>hostName</code>, <code>sshEnabled</code> y <code>timeZone</code> en la salida de <code>evaluate.nix</code>.</p>
+    <p>Después ejecuta dentro del contenedor:</p>
+    <pre><code class="language-bash">cd /workspace/lab/lesson-0004
+nix-instantiate --eval --strict evaluate.nix</code></pre>
+    <p>Resultado esperado:</p>
+    <pre><code class="language-plaintext">{ allowedTCPPorts = [ 22 ]; hostName = "homeserver-lab"; sshEnabled = true; timeZone = "America/Bogota"; }</code></pre>
+  </section>
+
+  <section class="exercise">
+    <h2>Feedback inmediato: provoca un error de tipo</h2>
+    <p>En <code>configuration.nix</code>, cambia temporalmente <code>[ 22 ]</code> por <code>[ "22" ]</code> y repite la evaluación. Observa que el error señala <code>networking.firewall.allowedTCPPorts</code> y el tipo esperado.</p>
+    <p>Luego restaura <code>[ 22 ]</code> y vuelve a ejecutar. El ejercicio termina únicamente cuando recuperas la salida correcta.</p>
+  </section>
+
+  <section class="recall">
+    <h2>Comprueba tu modelo mental</h2>
+    <p>¿Por qué NixOS rechaza <code>[ "22" ]</code> si el lenguaje Nix sí permite listas de strings?</p>
+    <button onclick="document.querySelector('#a1').style.display='block'">Mostrar respuesta</button>
+    <p id="a1" class="answer">Porque el lenguaje acepta ese valor, pero el módulo que declaró <code>networking.firewall.allowedTCPPorts</code> exige una lista de ports. La validación pertenece al module system.</p>
+  </section>
+
+  <section class="card">
+    <h2>Siguiente paso</h2>
+    <p>Cuando completes el ejercicio, vuelve al chat y escribe <code>completé la lección 0004</code>. Incluye tu predicción, el resultado real y cualquier error que no hayas entendido.</p>
+    <p>La próxima lección separará una capacidad del servidor en un módulo importable mediante <code>imports</code>. Pregunta al agente antes de continuar si alguna parte del flujo no está clara.</p>
+  </section>
+
+  <section class="card small">
+    <h2>Fuentes y navegación</h2>
+    <ul>
+      <li><a href="https://nixos.org/manual/nixos/stable/#sec-writing-modules">NixOS Manual — Writing NixOS Modules</a></li>
+      <li><a href="https://search.nixos.org/options">NixOS Search — Options</a></li>
+      <li><a href="../reference/0005-configuration-nix-cheatsheet.html">Referencia 0005 — <code>configuration.nix</code></a></li>
+      <li><a href="0003-componer-y-consultar-configuraciones-nix.html">Volver a la lección 0003</a></li>
+    </ul>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/prism.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

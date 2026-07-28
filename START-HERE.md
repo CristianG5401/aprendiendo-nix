@@ -47,29 +47,34 @@ docker compose exec nix sh /workspace/lab/smoke-test.sh
    - [Lección 0003 — Componer y consultar configuraciones Nix](./lessons/0003-componer-y-consultar-configuraciones-nix.html)
    - Objetivo: combinar defaults y overrides con `//`, comprobar atributos con `?` y seleccionar valores opcionales con `or`.
 
-5. **Usa las referencias rápidas cuando te atasques**
+5. **Haz la cuarta lección**
+   - [Lección 0004 — Leer y evaluar tu primera `configuration.nix`](./lessons/0004-leer-y-evaluar-configuration-nix.html)
+   - Objetivo: reconocer una configuración NixOS normal, definir opciones existentes y observar sus valores evaluados.
+
+6. **Usa las referencias rápidas cuando te atasques**
    - [Referencia — `shell.nix` básico](./reference/0001-shell-nix-cheatsheet.html)
    - [Referencia — lenguaje Nix mínimo](./reference/0002-nix-language-minimum-cheatsheet.html)
    - [Referencia — operadores de composición](./reference/0003-operadores-composicion-cheatsheet.html)
    - [Referencia — funciones, argumentos e imports](./reference/0004-funciones-argumentos-imports-cheatsheet.html)
+   - [Referencia — `configuration.nix` y opciones NixOS](./reference/0005-configuration-nix-cheatsheet.html)
 
-6. **Consulta fuentes oficiales**
+7. **Consulta fuentes oficiales**
    - [RESOURCES.md](./RESOURCES.md)
    - Ahí están las fuentes primarias: nix.dev, manual de Nix y manual de Nixpkgs.
 
-## Después de completar la lección 0003
+## Después de completar la lección 0004
 
-- Vuelve al chat y dime: `completé la lección 0003`.
-- Incluye tu predicción del resultado de `operators.nix`.
+- Vuelve al chat y dime: `completé la lección 0004`.
+- Incluye tu predicción y el resultado real de `evaluate.nix`.
 - Si falló algo, pega el error exacto.
-- Siguiente tema sugerido: funciones de listas y attribute sets (`map`, `builtins.filter` y consultas dinámicas).
+- Siguiente tema sugerido: separar una capacidad del servidor en un módulo importable mediante `imports`.
 
 ## Comando útil para abrir la lección actual
 
 Si tienes entorno gráfico:
 
 ```bash
-xdg-open ~/estudio/linux/nix/lessons/0003-componer-y-consultar-configuraciones-nix.html
+xdg-open ~/estudio/linux/nix/lessons/0004-leer-y-evaluar-configuration-nix.html
 ```
 
 Si estás por SSH o TUI, puedes inspeccionarla con:
@@ -82,7 +87,7 @@ python3 -m http.server 8000
 Luego abre desde otro equipo de tu red:
 
 ```text
-http://IP_DEL_SERVIDOR:8000/lessons/0002-lectura-basica-del-lenguaje-nix.html
+http://IP_DEL_SERVIDOR:8000/lessons/0004-leer-y-evaluar-configuration-nix.html
 ```
 
 ## Regla del curso

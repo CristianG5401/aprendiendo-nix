@@ -30,6 +30,14 @@
    - Uso: lección 0003 sobre attribute selection con `or`, comprobación con `?`, concatenación con `++` y actualización con `//`.
    - Motivo: referencia oficial de sintaxis, precedencia y semántica de operadores.
 
+8. [NixOS Manual — Writing NixOS Modules](https://nixos.org/manual/nixos/stable/#sec-writing-modules)
+   - Uso: lecciones sobre `configuration.nix`, módulos, opciones, definiciones e imports.
+   - Motivo: documentación oficial del sistema modular que combina la configuración NixOS.
+
+9. [NixOS Search — Options](https://search.nixos.org/options)
+   - Uso: comprobar el nombre, tipo, default y descripción de una opción antes de añadirla.
+   - Motivo: índice oficial y práctico de las opciones declaradas por los módulos NixOS.
+
 ## Comunidades / sabiduría práctica
 
 - [NixOS Discourse](https://discourse.nixos.org/)

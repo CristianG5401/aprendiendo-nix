@@ -4,7 +4,7 @@
 
 **Goal:** Add a short Spanish lesson that teaches how a normal NixOS `configuration.nix` defines existing options and how to evaluate selected results safely in the Docker lab.
 
-**Architecture:** The executable core is a two-file lab: `configuration.nix` defines four observable NixOS options and `evaluate.nix` evaluates the NixOS module system and projects those values. A lesson HTML teaches the feedback loop, a separate reference HTML compresses the reusable rules, and the existing smoke test plus course index integrate the new material.
+**Architecture:** The executable core is a two-file lab: `configuration.nix` defines four observable NixOS options and `evaluate.nix` evaluates the NixOS module system and projects those values. The lesson shows the complete `evaluate.nix` adapter and explains its read-only projections; the smoke test asserts its exact canonical output. A separate reference HTML compresses the reusable rules, and the existing course index integrates the new material.
 
 **Tech Stack:** Nix/NixOS module evaluation, `nix-instantiate`, POSIX `sh`, Docker Compose, static HTML5, shared `assets/teach.css`, Prism.js 1.30.0 CDN.
 
@@ -17,6 +17,7 @@
 - Do not use SSH, `nixos-rebuild switch`, `nixos-rebuild boot`, or any command that changes the real server.
 - Do not add a learning record merely because the lesson is published; wait for a correct user prediction or exercise.
 - Reuse `assets/teach.css`; pin Prism to 1.30.0 and classify every block as `language-nix`, `language-bash`, or `language-plaintext`.
+- Show the complete, exact `evaluate.nix` in the lesson. Explain that `evaluatedSystem.config` contains the evaluated configuration, each right-hand side reads an original option path, and each left-hand side projects or renames it into the didactic result; it does not create or activate configuration.
 - Preserve existing worktree changes in `MISSION.md`, `NOTES.md`, learning records, and the approved design specification.
 - Do not commit, push, merge, or otherwise change Git history unless the user explicitly authorizes it. Commit steps are intentionally omitted from this plan.
 - Run repository-relative checks from the repository root. Use `git diff --no-index --check /dev/null <file>` for untracked files.
@@ -27,7 +28,7 @@
 
 - `lab/lesson-0004/configuration.nix`: normal NixOS module containing the lab's option definitions.
 - `lab/lesson-0004/evaluate.nix`: evaluation adapter that returns only the four values used by the exercise.
-- `lab/smoke-test.sh`: regression entrypoint for lessons 0001 through 0004.
+- `lab/smoke-test.sh`: regression entrypoint for lessons 0001 through 0004; captures and exactly asserts the canonical lesson 0004 result.
 - `lessons/0004-leer-y-evaluar-configuration-nix.html`: short guided lesson and interactive feedback loop.
 - `reference/0005-configuration-nix-cheatsheet.html`: printable lookup for module anatomy, option lookup, evaluation, and safety.
 - `START-HERE.md`: course order, current lesson, and completion instructions.
@@ -67,8 +68,18 @@ nix-instantiate --eval --strict /workspace/lab/lesson-0003/operators.nix
 
 echo
 
-echo "== Eval configuration.nix from lesson 0004 =="
-nix-instantiate --eval --strict /workspace/lab/lesson-0004/evaluate.nix
+echo "== Eval evaluate.nix from lesson 0004 =="
+expected_lesson_0004_output='{ allowedTCPPorts = [ 22 ]; hostName = "homeserver-lab"; sshEnabled = true; timeZone = "America/Bogota"; }'
+actual_lesson_0004_output="$(nix-instantiate --eval --strict /workspace/lab/lesson-0004/evaluate.nix)"
+
+if [ "$actual_lesson_0004_output" != "$expected_lesson_0004_output" ]; then
+  echo "Lesson 0004 output does not match the canonical result." >&2
+  printf 'Expected: %s\n' "$expected_lesson_0004_output" >&2
+  printf 'Actual:   %s\n' "$actual_lesson_0004_output" >&2
+  exit 1
+fi
+
+printf '%s\n' "$actual_lesson_0004_output"
 
 echo
 
@@ -143,7 +154,30 @@ Expected:
 { allowedTCPPorts = [ 22 ]; hostName = "homeserver-lab"; sshEnabled = true; timeZone = "America/Bogota"; }
 ```
 
-- [ ] **Step 6: Prove that NixOS validates the port type**
+- [ ] **Step 6: Prove that the smoke test detects a valid-value drift**
+
+Temporarily change only this line in `configuration.nix`:
+
+```diff
+-  networking.hostName = "homeserver-lab";
++  networking.hostName = "homeserver-drift";
+```
+
+- [ ] **Step 7: Run the complete smoke test and verify the exact assertion fails**
+
+Run the smoke command from Step 2. Expected: non-zero exit after lesson 0004, with the canonical expected output and the actual output containing `hostName = "homeserver-drift"`.
+
+- [ ] **Step 8: Restore the canonical host name and run the smoke test**
+
+Restore exactly:
+
+```nix
+  networking.hostName = "homeserver-lab";
+```
+
+Run the smoke command from Step 2. Expected: exit 0, the canonical result printed under `Eval evaluate.nix from lesson 0004`, and the normal final smoke message.
+
+- [ ] **Step 9: Prove that NixOS validates the port type**
 
 Temporarily change only this line in `configuration.nix`:
 
@@ -152,13 +186,13 @@ Temporarily change only this line in `configuration.nix`:
 +  networking.firewall.allowedTCPPorts = [ "22" ];
 ```
 
-- [ ] **Step 7: Run the invalid evaluation and verify it fails usefully**
+- [ ] **Step 10: Run the invalid evaluation and verify it fails usefully**
 
 Run the direct evaluation command from Step 5.
 
 Expected: non-zero exit; the error names `networking.firewall.allowedTCPPorts`, identifies the incompatible string value `"22"`, and reports an integer/port type requirement. Do not require an exact version-specific sentence.
 
-- [ ] **Step 8: Restore the valid integer**
+- [ ] **Step 11: Restore the valid integer**
 
 Restore exactly:
 
@@ -166,7 +200,7 @@ Restore exactly:
   networking.firewall.allowedTCPPorts = [ 22 ];
 ```
 
-- [ ] **Step 9: Run the complete smoke test**
+- [ ] **Step 12: Run the complete smoke test**
 
 Run:
 
@@ -180,7 +214,7 @@ Expected: all lesson evaluations pass and the last line is:
 Smoke test OK: Nix evaluó las lecciones 0002, 0003 y 0004, y entró al shell.nix.
 ```
 
-- [ ] **Step 10: Check the lab files before the next task**
+- [ ] **Step 13: Check the lab files before the next task**
 
 Run:
 
@@ -199,7 +233,7 @@ Expected: the tracked-file check exits 0; each `--no-index` check exits 1 with n
 
 **Interfaces:**
 - Consumes: the exact lab files and canonical output from Task 1; shared `../assets/teach.css`.
-- Produces: a self-contained lesson linking to `../reference/0005-configuration-nix-cheatsheet.html` and the official NixOS sources.
+- Produces: a self-contained lesson that shows the complete `evaluate.nix` adapter, explains its read-only `evaluatedSystem.config` projections, and links to `../reference/0005-configuration-nix-cheatsheet.html` and the official NixOS sources.
 
 - [ ] **Step 1: Run the missing-lesson acceptance check**
 
@@ -286,8 +320,26 @@ Create `lessons/0004-leer-y-evaluar-configuration-nix.html` with exactly:
     <p><code>system.stateVersion</code> conserva defaults compatibles con el momento en que nació una instalación. No representa la versión actual de NixOS y no debe aumentarse mecánicamente. En un servidor existente, conserva su valor salvo que realices una migración deliberada siguiendo las release notes.</p>
   </section>
 
+  <section class="card">
+    <h2>4. Cómo <code>evaluate.nix</code> observa <code>config</code></h2>
+    <p>Este es el archivo completo que ejecuta el comando de la lección:</p>
+    <pre><code class="language-nix">let
+  evaluatedSystem = import &lt;nixpkgs/nixos&gt; {
+    configuration = ./configuration.nix;
+  };
+in
+{
+  allowedTCPPorts = evaluatedSystem.config.networking.firewall.allowedTCPPorts;
+  hostName = evaluatedSystem.config.networking.hostName;
+  sshEnabled = evaluatedSystem.config.services.openssh.enable;
+  timeZone = evaluatedSystem.config.time.timeZone;
+}</code></pre>
+    <p><code>evaluatedSystem</code> contiene el resultado de evaluar los módulos NixOS, incluido <code>evaluatedSystem.config</code>. A la derecha, cada línea lee la ruta original de una opción; a la izquierda, proyecta o renombra ese valor para formar el resultado didáctico de cuatro valores.</p>
+    <p>El archivo no crea una configuración nueva ni activa nada: solo consulta los valores ya evaluados. No usa SSH, <code>nixos-rebuild</code>, activación ni un servidor real.</p>
+  </section>
+
   <section class="exercise">
-    <h2>Ejercicio: predice y evalúa</h2>
+    <h2>5. Ejercicio: predice y evalúa</h2>
     <p>Sin ejecutar Nix, predice <code>allowedTCPPorts</code>, <code>hostName</code>, <code>sshEnabled</code> y <code>timeZone</code> en la salida de <code>evaluate.nix</code>.</p>
     <p>Después ejecuta dentro del contenedor:</p>
     <pre><code class="language-bash">cd /workspace/lab/lesson-0004
