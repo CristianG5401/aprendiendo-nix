@@ -7,4 +7,7 @@
 - Favorecer ejercicios de traducción Nix ↔ JavaScript/TypeScript y predicción del resultado antes de evaluar.
 - Mantener el ritmo incremental: una habilidad central nueva por lección.
 - No registrar como aprendido un tema que solo fue explicado; exigir una solución, predicción o ejercicio correcto.
-- Próxima zona de desarrollo: composición y consulta segura con `//`, `?` y `or`; recuperar `++` de memoria.
+- Cristian completó la lección 0003 y demostró composición y consulta segura con `//`, `?`, `or` y `++`.
+- Meta actual: configurar un pequeño servidor NixOS empezando por NixOS normal, después Flakes y finalmente Dendritic Pattern sobre `flake-parts` cuando aporte valor.
+- El servidor es accesible por SSH; validar primero localmente o en una VM y no ejecutar operaciones remotas sin autorización explícita.
+- Próxima zona de desarrollo: leer y evaluar una `configuration.nix` mínima antes de separar módulos propios.
