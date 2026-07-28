@@ -16,8 +16,18 @@ nix-instantiate --eval --strict /workspace/lab/lesson-0003/operators.nix
 
 echo
 
-echo "== Eval configuration.nix from lesson 0004 =="
-nix-instantiate --eval --strict /workspace/lab/lesson-0004/evaluate.nix
+echo "== Eval evaluate.nix from lesson 0004 =="
+expected_lesson_0004_output='{ allowedTCPPorts = [ 22 ]; hostName = "homeserver-lab"; sshEnabled = true; timeZone = "America/Bogota"; }'
+actual_lesson_0004_output="$(nix-instantiate --eval --strict /workspace/lab/lesson-0004/evaluate.nix)"
+
+if [ "$actual_lesson_0004_output" != "$expected_lesson_0004_output" ]; then
+  echo "Lesson 0004 output does not match the canonical result." >&2
+  printf 'Expected: %s\n' "$expected_lesson_0004_output" >&2
+  printf 'Actual:   %s\n' "$actual_lesson_0004_output" >&2
+  exit 1
+fi
+
+printf '%s\n' "$actual_lesson_0004_output"
 
 echo
 

@@ -48,10 +48,11 @@ Crear `lessons/0004-leer-y-evaluar-configuration-nix.html` con:
 3. lectura guiada de la configuración del laboratorio;
 4. predicción del resultado antes de evaluar;
 5. comando real de evaluación;
-6. experimento controlado de error de tipos;
-7. instrucciones para restaurar el valor correcto y repetir la validación;
-8. enlace a la referencia rápida, a la lección anterior y a fuentes oficiales;
-9. recordatorio de preguntar al agente cuando algo no esté claro.
+6. el contenido completo y exacto de `evaluate.nix`, con la explicación de que `evaluatedSystem.config` contiene los valores evaluados, los lados derechos leen opciones originales y los lados izquierdos proyectan o renombran el resultado didáctico;
+7. experimento controlado de error de tipos;
+8. instrucciones para restaurar el valor correcto y repetir la validación;
+9. enlace a la referencia rápida, a la lección anterior y a fuentes oficiales;
+10. recordatorio de preguntar al agente cuando algo no esté claro.
 
 El HTML reutilizará `assets/teach.css` y la integración Prism 1.30.0 existente. Los bloques declararán explícitamente `language-nix`, `language-bash` o `language-plaintext`.
 
@@ -113,7 +114,7 @@ La salida canónica de esa expresión será:
 }
 ```
 
-La evaluación será estricta y no construirá ni activará un sistema NixOS:
+La evaluación será estricta y no construirá, creará ni activará una configuración o un sistema NixOS; `evaluate.nix` solo observa los valores ya evaluados:
 
 ```bash
 nix-instantiate --eval --strict /workspace/lab/lesson-0004/evaluate.nix
@@ -146,7 +147,7 @@ No se añadirá un learning record por publicar la lección. Ese registro solo s
 
 ## Validación
 
-Extender `lab/smoke-test.sh` para evaluar `lab/lesson-0004/evaluate.nix` de forma estricta. La salida debe contener exactamente los cuatro valores canónicos.
+Extender `lab/smoke-test.sh` para capturar la evaluación estricta de `lab/lesson-0004/evaluate.nix` y compararla exactamente con `{ allowedTCPPorts = [ 22 ]; hostName = "homeserver-lab"; sshEnabled = true; timeZone = "America/Bogota"; }`. Ante una diferencia, mostrará el resultado esperado y el real, y fallará; cuando coincida, imprimirá la salida. Su encabezado nombrará `evaluate.nix`, que es el archivo realmente ejecutado.
 
 Además se comprobará:
 
@@ -170,7 +171,7 @@ La implementación estará completa cuando:
 
 1. la lección enseñe una sola habilidad central y pueda completarse rápidamente;
 2. todos los snippets Nix publicados sean expresiones completas o archivos completos;
-3. la evaluación correcta produzca los cuatro valores canónicos;
+3. la evaluación correcta produzca exactamente los cuatro valores canónicos y el smoke test rechace una deriva válida de esos valores;
 4. el error deliberado muestre validación de tipos y pueda revertirse siguiendo la lección;
 5. el smoke test anterior continúe pasando junto con la nueva evaluación;
 6. la navegación del curso apunte a la lección 0004;

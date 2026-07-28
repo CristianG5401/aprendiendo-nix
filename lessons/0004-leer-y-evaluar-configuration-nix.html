@@ -68,8 +68,26 @@
     <p><code>system.stateVersion</code> conserva defaults compatibles con el momento en que nació una instalación. No representa la versión actual de NixOS y no debe aumentarse mecánicamente. En un servidor existente, conserva su valor salvo que realices una migración deliberada siguiendo las release notes.</p>
   </section>
 
+  <section class="card">
+    <h2>4. Cómo <code>evaluate.nix</code> observa <code>config</code></h2>
+    <p>Este es el archivo completo que ejecuta el comando de la lección:</p>
+    <pre><code class="language-nix">let
+  evaluatedSystem = import &lt;nixpkgs/nixos&gt; {
+    configuration = ./configuration.nix;
+  };
+in
+{
+  allowedTCPPorts = evaluatedSystem.config.networking.firewall.allowedTCPPorts;
+  hostName = evaluatedSystem.config.networking.hostName;
+  sshEnabled = evaluatedSystem.config.services.openssh.enable;
+  timeZone = evaluatedSystem.config.time.timeZone;
+}</code></pre>
+    <p><code>evaluatedSystem</code> contiene el resultado de evaluar los módulos NixOS, incluido <code>evaluatedSystem.config</code>. A la derecha, cada línea lee la ruta original de una opción; a la izquierda, proyecta o renombra ese valor para formar el resultado didáctico de cuatro valores.</p>
+    <p>El archivo no crea una configuración nueva ni activa nada: solo consulta los valores ya evaluados. No usa SSH, <code>nixos-rebuild</code>, activación ni un servidor real.</p>
+  </section>
+
   <section class="exercise">
-    <h2>Ejercicio: predice y evalúa</h2>
+    <h2>5. Ejercicio: predice y evalúa</h2>
     <p>Sin ejecutar Nix, predice <code>allowedTCPPorts</code>, <code>hostName</code>, <code>sshEnabled</code> y <code>timeZone</code> en la salida de <code>evaluate.nix</code>.</p>
     <p>Después ejecuta dentro del contenedor:</p>
     <pre><code class="language-bash">cd /workspace/lab/lesson-0004
