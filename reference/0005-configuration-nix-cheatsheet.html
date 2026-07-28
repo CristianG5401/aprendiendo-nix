@@ -26,6 +26,23 @@
     </ul>
   </section>
 
+  <section class="card" id="import-nixos">
+    <h2>Descomponer el import de NixOS</h2>
+    <pre><code class="language-nix">let
+  evaluateNixOS = import &lt;nixpkgs/nixos&gt;;
+in
+evaluateNixOS {
+  configuration = ./configuration.nix;
+}</code></pre>
+    <ul class="checklist">
+      <li><code>&lt;nixpkgs&gt;</code> → lookup path resuelto por el entorno.</li>
+      <li><code>/nixos</code> → subdirectorio de Nixpkgs.</li>
+      <li><code>import</code> → evalúa <code>nixos/default.nix</code> y devuelve su valor.</li>
+      <li><code>{ configuration = ...; }</code> → aplica la función importada.</li>
+    </ul>
+    <p>Los lookup paths dependen del entorno y no son inputs de Flakes.</p>
+  </section>
+
   <section class="card" id="argumentos">
     <h2>Argumentos comunes</h2>
     <ul class="checklist">
@@ -43,9 +60,25 @@ networking.firewall.allowedTCPPorts = [ 22 ];</code></pre>
     <p>Los módulos de NixOS declararon previamente esos paths, sus tipos, defaults y descripciones. Consulta <a href="https://search.nixos.org/options">NixOS Search — Options</a> antes de añadir una opción.</p>
   </section>
 
+  <section class="card" id="glosario">
+    <h2>Glosario del module system</h2>
+    <ul class="checklist">
+      <li><strong>Module:</strong> función o attribute set que declara options y/o aporta definitions.</li>
+      <li><strong>Option declaration:</strong> contrato con nombre, tipo, default y reglas de combinación.</li>
+      <li><strong>Definition:</strong> valor aportado por un módulo para una option.</li>
+      <li><strong>config:</strong> valores finales después de combinar y validar todos los módulos.</li>
+    </ul>
+  </section>
+
   <section class="card" id="flujo">
     <h2>Flujo de evaluación</h2>
-    <pre><code class="language-plaintext">módulos -> declaraciones y definiciones -> merge y tipos -> config final</code></pre>
+    <pre><code class="language-plaintext">configuration.nix + módulos base de NixOS
+                  ↓
+       declarations + definitions
+                  ↓
+          combinación + tipos
+                  ↓
+             config final</code></pre>
     <p>Una expresión puede ser válida en el lenguaje Nix y aun así ser rechazada por el tipo de una opción NixOS.</p>
   </section>
 
@@ -79,6 +112,10 @@ nix-instantiate --eval --strict evaluate.nix</code></pre>
   <section class="card small">
     <h2>Fuentes primarias</h2>
     <ul>
+      <li><a href="https://nix.dev/tutorials/nix-language.html#lookup-paths">nix.dev — Lookup paths</a></li>
+      <li><a href="https://nix.dev/manual/nix/latest/language/builtins.html#builtins-import">Nix Reference Manual — <code>import</code></a></li>
+      <li><a href="https://nix.dev/tutorials/module-system/a-basic-module/">nix.dev — A basic module</a></li>
+      <li><a href="https://nix.dev/tutorials/module-system/deep-dive.html">nix.dev — Module system deep dive</a></li>
       <li><a href="https://nixos.org/manual/nixos/stable/#sec-writing-modules">NixOS Manual — Writing NixOS Modules</a></li>
       <li><a href="https://search.nixos.org/options">NixOS Search — Options</a></li>
     </ul>
