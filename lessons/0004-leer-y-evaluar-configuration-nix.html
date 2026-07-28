@@ -11,49 +11,118 @@
 <main>
   <p class="kicker">Lección 0004 · NixOS normal</p>
   <h1>Leer y evaluar tu primera <code>configuration.nix</code></h1>
-  <p class="subtitle">Objetivo: reconocer un módulo NixOS, definir opciones existentes y observar sus valores evaluados sin construir ni activar un sistema.</p>
+  <p class="subtitle">Objetivo: seguir una <code>configuration.nix</code> desde el módulo escrito por ti hasta los valores finales que NixOS valida y expone.</p>
 
-  <section class="card">
-    <h2>Tu misión en esta lección</h2>
-    <p>Configurarás la identidad básica y el acceso SSH de un servidor de laboratorio. El resultado solo se evaluará dentro de Docker: no se conectará ni aplicará nada a tu servidor real.</p>
-    <p><a href="../reference/0005-configuration-nix-cheatsheet.html">Abre la referencia rápida de <code>configuration.nix</code></a>.</p>
+  <section id="mission" class="card">
+    <h2>1. Tu misión y el mapa completo</h2>
+    <pre><code class="language-plaintext">configuration.nix -> módulos NixOS -> combinación y validación -> config final -> valores observables</code></pre>
+    <p>Ya cuentas con estas piezas del lenguaje:</p>
+    <ul class="checklist">
+      <li>un archivo Nix produce un valor;</li>
+      <li><code>import</code> evalúa otro archivo;</li>
+      <li>una función puede recibir un attribute set;</li>
+      <li>un attribute set puede contener rutas anidadas.</li>
+    </ul>
+    <p>En esta lección conectarás esas piezas con el modelo práctico del module system. Sus internals —como <code>lib.evalModules</code>, <code>specialArgs</code>, prioridades avanzadas y la implementación del evaluador— quedan fuera de alcance.</p>
   </section>
 
-  <section class="recall">
-    <h2>Recuperación: ¿qué valor produce este archivo?</h2>
+  <section id="recall-import" class="recall">
+    <h2>2. Recuperación: separa import y aplicación</h2>
+    <ol>
+      <li>¿Qué hace y qué valor devuelve <code>import ./archivo.nix</code>?</li>
+      <li>Si ese valor es una función, ¿qué ocurre al escribir un attribute set justo después?</li>
+    </ol>
+    <button onclick="document.querySelector('#a0').style.display='block'">Mostrar respuesta 1</button>
+    <p id="a0" class="answer"><code>import ./archivo.nix</code> evalúa el archivo y devuelve el valor producido por su expresión completa. No devuelve necesariamente un attribute set: el valor también puede ser una función.</p>
+    <button onclick="document.querySelector('#a1').style.display='block'">Mostrar respuesta 2</button>
+    <p id="a1" class="answer">Si el valor importado es una función, el attribute set siguiente es su argumento. Importar y aplicar son dos operaciones separadas: primero obtienes la función; después la llamas.</p>
+  </section>
+
+  <section id="read-module" class="card">
+    <h2>3. Lee primero la forma del módulo</h2>
+    <p>Un módulo NixOS puede ser un attribute set o una función que devuelve uno. Esta es la firma completa usada por el archivo canónico:</p>
     <pre><code class="language-nix">{ config, pkgs, lib, ... }:
+
 {
   networking.hostName = "homeserver-lab";
 }</code></pre>
-    <p>Antes de mostrar la respuesta, recuerda cómo se leen las funciones Nix.</p>
-    <button onclick="document.querySelector('#a0').style.display='block'">Mostrar respuesta</button>
-    <p id="a0" class="answer">El archivo produce una función. El module system la llama con argumentos como <code>config</code>, <code>pkgs</code> y <code>lib</code>; la función devuelve un attribute set.</p>
-  </section>
-
-  <section class="card">
-    <h2>1. <code>configuration.nix</code> es un módulo</h2>
-    <p>Un módulo NixOS puede ser un attribute set o una función que devuelve uno. La forma de función permite que el module system proporcione valores compartidos:</p>
-    <pre><code class="language-nix">{ config, pkgs, lib, ... }:
-{
-  # Definiciones de opciones NixOS
-}</code></pre>
     <ul class="checklist">
-      <li><code>config</code>: valores finales producidos al combinar los módulos.</li>
-      <li><code>pkgs</code>: paquetes de Nixpkgs disponibles para el sistema.</li>
-      <li><code>lib</code>: funciones auxiliares del Nixpkgs module system.</li>
-      <li><code>...</code>: acepta otros argumentos suministrados por el evaluador.</li>
+      <li><strong>Función:</strong> los dos puntos separan el patrón de argumentos del cuerpo.</li>
+      <li><strong>Argumentos:</strong> <code>config</code> permite consultar la configuración final, <code>pkgs</code> ofrece paquetes de Nixpkgs, <code>lib</code> ofrece funciones auxiliares y <code>...</code> acepta los demás argumentos proporcionados. Un módulo no tiene que usar todos los nombres que recibe.</li>
+      <li><strong>Attribute set devuelto:</strong> el bloque después de los dos puntos es el valor producido por la función.</li>
+      <li><strong>Definitions:</strong> assignments como <code>networking.hostName = "homeserver-lab";</code> aportan valores para options que otros módulos ya declararon.</li>
     </ul>
   </section>
 
-  <section class="card">
-    <h2>2. Los attribute paths son opciones declaradas</h2>
-    <pre><code class="language-nix">services.openssh.enable = true;</code></pre>
-    <p>No estás inventando libremente ese path. Un módulo de NixOS declaró la opción, su tipo y su comportamiento. Tu <code>configuration.nix</code> aporta un valor.</p>
-    <p>Antes de usar una opción, búscala en <a href="https://search.nixos.org/options">NixOS Search — Options</a> y revisa su tipo, default y descripción.</p>
+  <section id="lookup-path" class="card">
+    <h2>4. Resuelve <code>&lt;nixpkgs/nixos&gt;</code></h2>
+    <p>La <em>angle bracket syntax</em> consulta los lookup paths del entorno. Nix puede obtenerlos de <code>builtins.nixPath</code>, cuyo valor está relacionado con la variable <code>NIX_PATH</code>. La entrada <code>nixpkgs</code> señala una ruta de Nixpkgs y <code>/nixos</code> selecciona su subdirectorio <code>nixos</code>.</p>
+    <p>Observa la ruta que usa tu contenedor:</p>
+    <pre><code class="language-bash">nix-instantiate --find-file nixpkgs</code></pre>
+    <p>La salida concreta incluye una ruta propia del entorno: no la copies como constante. Al importar el directorio encontrado en <code>&lt;nixpkgs/nixos&gt;</code>, Nix evalúa su <code>default.nix</code>.</p>
+    <p>Por eso este lookup puede funcionar en el laboratorio y fallar donde <code>nixpkgs</code> no exista en el search path. Además, los lookup paths no son el mecanismo con el que Flakes resuelve sus inputs; Flakes queda fuera de esta lección.</p>
   </section>
 
-  <section class="card">
-    <h2>3. Configuración del servidor de laboratorio</h2>
+  <section id="apply-import" class="card">
+    <h2>5. Importa la función y después aplícala</h2>
+    <p><code>evaluate.nix</code> usa esta expresión compacta:</p>
+    <pre><code class="language-nix">import &lt;nixpkgs/nixos&gt; {
+  configuration = ./configuration.nix;
+}</code></pre>
+    <p>Su expansión hace visible que hay dos operaciones:</p>
+    <pre><code class="language-nix">let
+  evaluateNixOS = import &lt;nixpkgs/nixos&gt;;
+in
+evaluateNixOS {
+  configuration = ./configuration.nix;
+}</code></pre>
+    <p>Antes de ejecutar, predice qué devolverá <code>builtins.typeOf</code> para el valor importado.</p>
+    <pre><code class="language-bash">nix-instantiate --eval --expr \
+  'builtins.typeOf (import &lt;nixpkgs/nixos&gt;)'</code></pre>
+    <button onclick="document.querySelector('#a2').style.display='block'">Mostrar respuesta</button>
+    <p id="a2" class="answer">Devuelve <code>"lambda"</code>: <code>import &lt;nixpkgs/nixos&gt;</code> produce una función. El attribute set con <code>configuration</code> es la aplicación separada de esa función.</p>
+  </section>
+
+  <section id="module-system" class="card">
+    <h2>6. Modelo mental del module system</h2>
+    <p>Un <strong>module</strong> participa en la configuración. Puede declarar una <strong>option</strong> —su nombre, tipo, default y descripción— y puede aportar una <strong>definition</strong>, es decir, un valor para una option. Un <strong>default</strong> es el valor efectivo cuando no aportas otra definition.</p>
+    <pre><code class="language-plaintext">módulos
+  ├─ declaran options: nombre, tipo, default y descripción
+  └─ aportan definitions: valores para esas options
+             ↓
+       combinación y validación
+             ↓
+          config final</code></pre>
+    <p>El module system reúne las definitions, las combina según las reglas del tipo de cada option y valida que el resultado tenga el tipo declarado. <code>config</code> es el attribute set final producido por ese proceso.</p>
+    <pre><code class="language-plaintext">Option:     services.openssh.enable
+Definition: services.openssh.enable = true;
+Final:      evaluatedSystem.config.services.openssh.enable</code></pre>
+    <p>Esta combinación no equivale al operador superficial <code>//</code>. Cada option posee su propio tipo y sus propias reglas de combinación; dos definitions no se resuelven necesariamente como dos attribute sets.</p>
+  </section>
+
+  <section id="javascript-analogy" class="card">
+    <h2>7. Una analogía limitada con TypeScript</h2>
+    <pre><code class="language-javascript">type ServerConfig = {
+  sshEnabled: boolean;
+  allowedTCPPorts: number[];
+};
+
+const defaults: ServerConfig = {
+  sshEnabled: false,
+  allowedTCPPorts: [],
+};
+
+const definitions: Partial&lt;ServerConfig&gt; = {
+  sshEnabled: true,
+};
+
+const config = { ...defaults, ...definitions };</code></pre>
+    <p>Esto solo aproxima la idea <code>defaults + definitions -&gt; resultado</code>. NixOS no hace un simple object spread: el module system no equivale a un object spread, porque cada option posee tipo, reglas de combinación y prioridades propias.</p>
+  </section>
+
+  <section id="read-configuration" class="card">
+    <h2>8. Lee la <code>configuration.nix</code> canónica</h2>
+    <p>Este es el archivo completo:</p>
     <pre><code class="language-nix">{ config, pkgs, lib, ... }:
 
 {
@@ -65,12 +134,13 @@
   # Valor fijo para este laboratorio; no copiar sobre otro sistema.
   system.stateVersion = "24.11";
 }</code></pre>
+    <p>Los cinco assignments son definitions para options existentes. No declaran las options ni sus tipos: los módulos de NixOS hicieron esas declarations. Puedes consultar cada option en NixOS Search antes de usarla.</p>
     <p><code>system.stateVersion</code> conserva defaults compatibles con el momento en que nació una instalación. No representa la versión actual de NixOS y no debe aumentarse mecánicamente. En un servidor existente, conserva su valor salvo que realices una migración deliberada siguiendo las release notes.</p>
   </section>
 
-  <section class="card">
-    <h2>4. Cómo <code>evaluate.nix</code> observa <code>config</code></h2>
-    <p>Este es el archivo completo que ejecuta el comando de la lección:</p>
+  <section id="read-evaluate" class="card">
+    <h2>9. Regresa a <code>evaluate.nix</code></h2>
+    <p>Este es el archivo completo y sin cambios:</p>
     <pre><code class="language-nix">let
   evaluatedSystem = import &lt;nixpkgs/nixos&gt; {
     configuration = ./configuration.nix;
@@ -82,42 +152,78 @@ in
   sshEnabled = evaluatedSystem.config.services.openssh.enable;
   timeZone = evaluatedSystem.config.time.timeZone;
 }</code></pre>
-    <p><code>evaluatedSystem</code> contiene el resultado de evaluar los módulos NixOS, incluido <code>evaluatedSystem.config</code>. A la derecha, cada línea lee la ruta original de una opción; a la izquierda, proyecta o renombra ese valor para formar el resultado didáctico de cuatro valores.</p>
-    <p>El archivo no crea una configuración nueva ni activa nada: solo consulta los valores ya evaluados. No usa SSH, <code>nixos-rebuild</code>, activación ni un servidor real.</p>
+    <p>El binding <code>evaluatedSystem</code> guarda el resultado de aplicar la función importada al attribute set que señala tu módulo mediante <code>configuration</code>. Ese resultado incluye <code>evaluatedSystem.config</code>: la configuración final después de combinar y validar los módulos.</p>
+    <p>En el attribute set final, los lados derechos leen las rutas originales dentro de <code>config</code>. Los lados izquierdos proyectan esos cuatro valores y, cuando conviene, los renombran como <code>allowedTCPPorts</code>, <code>hostName</code>, <code>sshEnabled</code> y <code>timeZone</code>.</p>
   </section>
 
-  <section class="exercise">
-    <h2>5. Ejercicio: predice y evalúa</h2>
-    <p>Sin ejecutar Nix, predice <code>allowedTCPPorts</code>, <code>hostName</code>, <code>sshEnabled</code> y <code>timeZone</code> en la salida de <code>evaluate.nix</code>.</p>
-    <p>Después ejecuta dentro del contenedor:</p>
+  <section id="canonical-exercise" class="exercise">
+    <h2>10. Predice los cuatro valores canónicos</h2>
+    <p>Antes de ejecutar, escribe tu predicción para <code>allowedTCPPorts</code>, <code>hostName</code>, <code>sshEnabled</code> y <code>timeZone</code>. Después evalúa dentro del contenedor:</p>
     <pre><code class="language-bash">cd /workspace/lab/lesson-0004
 nix-instantiate --eval --strict evaluate.nix</code></pre>
-    <p>Resultado esperado:</p>
+    <p>Salida canónica:</p>
     <pre><code class="language-plaintext">{ allowedTCPPorts = [ 22 ]; hostName = "homeserver-lab"; sshEnabled = true; timeZone = "America/Bogota"; }</code></pre>
   </section>
 
-  <section class="exercise">
-    <h2>Feedback inmediato: provoca un error de tipo</h2>
-    <p>En <code>configuration.nix</code>, cambia temporalmente <code>[ 22 ]</code> por <code>[ "22" ]</code> y repite la evaluación. Observa que el error señala <code>networking.firewall.allowedTCPPorts</code> y el tipo esperado.</p>
-    <p>Luego restaura <code>[ 22 ]</code> y vuelve a ejecutar. El ejercicio termina únicamente cuando recuperas la salida correcta.</p>
+  <section id="default-exercise" class="exercise">
+    <h2>11. Observa un default sin editar el caso canónico</h2>
+    <p><code>configuration-default-ssh.nix</code> omite <code>services.openssh.enable</code>. Predice su valor efectivo antes de evaluar la variante separada:</p>
+    <pre><code class="language-bash">nix-instantiate --eval --strict --expr '
+  let
+    evaluatedSystem = import &lt;nixpkgs/nixos&gt; {
+      configuration = ./configuration-default-ssh.nix;
+    };
+  in
+  evaluatedSystem.config.services.openssh.enable
+'</code></pre>
+    <button onclick="document.querySelector('#a3').style.display='block'">Mostrar resultado</button>
+    <p id="a3" class="answer">El valor efectivo es <code>false</code>. Como esa variante no aporta una definition, el module system usa el default declarado por la option.</p>
   </section>
 
-  <section class="recall">
-    <h2>Comprueba tu modelo mental</h2>
-    <p>¿Por qué NixOS rechaza <code>[ "22" ]</code> si el lenguaje Nix sí permite listas de strings?</p>
-    <button onclick="document.querySelector('#a1').style.display='block'">Mostrar respuesta</button>
-    <p id="a1" class="answer">Porque el lenguaje acepta ese valor, pero el módulo que declaró <code>networking.firewall.allowedTCPPorts</code> exige una lista de ports. La validación pertenece al module system.</p>
+  <section id="invalid-exercise" class="exercise">
+    <h2>12. Distingue sintaxis Nix de validación NixOS</h2>
+    <p>Predice dos cosas antes de ejecutar: ¿<code>[ "22" ]</code> es sintaxis Nix válida? ¿Es una definition NixOS válida para <code>networking.firewall.allowedTCPPorts</code>?</p>
+    <pre><code class="language-bash">nix-instantiate --eval --strict --expr '
+  let
+    evaluatedSystem = import &lt;nixpkgs/nixos&gt; {
+      configuration = ./configuration-invalid-port.nix;
+    };
+  in
+  evaluatedSystem.config.networking.firewall.allowedTCPPorts
+'</code></pre>
+    <button onclick="document.querySelector('#a4').style.display='block'">Cómo leer el error</button>
+    <div id="a4" class="answer">
+      <p><code>[ "22" ]</code> sí es una lista válida en el lenguaje Nix, pero no es una definition válida para esta option. El module system valida sus elementos como ports numéricos.</p>
+      <p>No necesitas copiar un stack trace dependiente de la versión. Busca tres evidencias en el mensaje:</p>
+      <ul>
+        <li>la option: <code>networking.firewall.allowedTCPPorts</code>;</li>
+        <li>el valor recibido: <code>"22"</code>;</li>
+        <li>el tipo esperado: <code>16 bit unsigned integer</code>.</li>
+      </ul>
+    </div>
   </section>
 
-  <section class="card">
-    <h2>Siguiente paso</h2>
-    <p>Cuando completes el ejercicio, vuelve al chat y escribe <code>completé la lección 0004</code>. Incluye tu predicción, el resultado real y cualquier error que no hayas entendido.</p>
-    <p>La próxima lección separará una capacidad del servidor en un módulo importable mediante <code>imports</code>. Pregunta al agente antes de continuar si alguna parte del flujo no está clara.</p>
+  <section id="final-recall" class="recall">
+    <h2>Recuperación final: explica el recorrido</h2>
+    <p>Sin mirar atrás, explica qué representa <code>&lt;nixpkgs/nixos&gt;</code>, por qué su import produce una función, cómo se aplica, qué diferencia hay entre una option y una definition, cómo aparece <code>config</code> y por qué la lista de strings falla.</p>
+    <button onclick="document.querySelector('#a5').style.display='block'">Mostrar respuesta razonada</button>
+    <p id="a5" class="answer"><code>&lt;nixpkgs/nixos&gt;</code> resuelve el directorio <code>nixos</code> de la entrada <code>nixpkgs</code> del search path e importar ese directorio evalúa su <code>default.nix</code>, que devuelve una función. La aplicamos al attribute set que señala <code>configuration.nix</code>. Sus assignments aportan definitions para options ya declaradas. El module system reúne los módulos, combina sus definitions según cada option, aplica defaults y valida tipos; el resultado queda en <code>evaluatedSystem.config</code>. Por eso <code>[ "22" ]</code> es Nix válido, pero falla al no satisfacer el tipo declarado para los ports.</p>
   </section>
 
-  <section class="card small">
+  <section id="safety-next-step" class="card">
+    <h2>Seguridad y siguiente paso</h2>
+    <pre><code class="language-plaintext">evaluar ≠ construir ≠ activar</code></pre>
+    <p>Estos ejercicios solo evalúan expresiones dentro del laboratorio. No construyen una generación, no activan una configuración y no se conectan a un servidor. Por eso esta lección no incluye SSH, <code>nixos-rebuild</code> ni comandos de activación.</p>
+    <p>Cuando completes los ejercicios, vuelve al chat y escribe <code>completé la lección 0004</code>. Incluye tus predicciones, los resultados reales y cualquier error que no hayas entendido. La próxima lección separará capacidades mediante <code>imports</code>.</p>
+  </section>
+
+  <section id="sources-navigation" class="card small">
     <h2>Fuentes y navegación</h2>
     <ul>
+      <li><a href="https://nix.dev/tutorials/nix-language.html#lookup-paths">nix.dev — Lookup paths</a></li>
+      <li><a href="https://nix.dev/manual/nix/latest/language/builtins.html#builtins-import">Nix Reference Manual — <code>import</code></a></li>
+      <li><a href="https://nix.dev/tutorials/module-system/a-basic-module/">nix.dev — A basic module</a></li>
+      <li><a href="https://nix.dev/tutorials/module-system/deep-dive.html">nix.dev — Module system deep dive</a></li>
       <li><a href="https://nixos.org/manual/nixos/stable/#sec-writing-modules">NixOS Manual — Writing NixOS Modules</a></li>
       <li><a href="https://search.nixos.org/options">NixOS Search — Options</a></li>
       <li><a href="../reference/0005-configuration-nix-cheatsheet.html">Referencia 0005 — <code>configuration.nix</code></a></li>
