@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>0005 — Separar OpenSSH con imports</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/themes/prism-okaidia.min.css">
+  <link rel="stylesheet" href="../assets/teach.css">
+</head>
+<body>
+<main>
+  <p class="kicker">Lección 0005 · Módulos NixOS importables</p>
+  <h1>Separar OpenSSH con <code>imports</code></h1>
+  <p class="subtitle">Objetivo: mover una capacidad a su propio módulo sin cambiar el <code>config</code> final.</p>
+
+  <section id="mission" class="card">
+    <h2>1. Tu misión</h2>
+    <pre><code class="language-plaintext">configuration.nix
+└── imports = [ ./modules/ssh.nix ];
+                       └── definitions de SSH y firewall</code></pre>
+    <p>La lección 0004 reunió todas las definitions en un solo archivo. Ahora separarás OpenSSH y su puerto en <code>modules/ssh.nix</code>. La estructura cambiará, pero los valores evaluados deberán permanecer iguales.</p>
+    <p>Esta lección añade una sola pieza nueva: el atributo especial <code>imports</code> del module system. No declararemos options propias, no usaremos prioridades y no activaremos ningún sistema.</p>
+  </section>
+
+  <section id="recall" class="recall">
+    <h2>2. Recuperación: ¿qué puede cambiar sin cambiar <code>config</code>?</h2>
+    <p>Si dos archivos aportan las mismas definitions que antes estaban juntas, ¿esperas que el <code>config</code> final cambie solo por haberlas separado?</p>
+    <details>
+      <summary>Mostrar respuesta</summary>
+      <p id="a0">No. Si ambos módulos participan en la misma evaluación y aportan definitions equivalentes, el module system puede producir el mismo <code>config</code> final. Separar archivos cambia la organización, no necesariamente el comportamiento.</p>
+    </details>
+  </section>
+
+  <section id="before" class="card">
+    <h2>3. Punto de partida: un módulo con varias responsabilidades</h2>
+    <p>En la lección anterior, <code>configuration.nix</code> contenía definitions del host y de OpenSSH:</p>
+    <pre><code class="language-nix">{ config, pkgs, lib, ... }:
+
+{
+  networking.hostName = "homeserver-lab";
+  time.timeZone = "America/Bogota";
+  services.openssh.enable = true;
+  networking.firewall.allowedTCPPorts = [ 22 ];
+
+  system.stateVersion = "24.11";
+}</code></pre>
+    <p>El archivo funciona, pero mezcla dos responsabilidades: identidad básica del host y acceso remoto. Extraer una capacidad permite encontrarla, revisarla y reutilizarla sin recorrer una configuración creciente.</p>
+  </section>
+
+  <section id="ssh-module" class="card">
+    <h2>4. Extrae la capacidad a <code>modules/ssh.nix</code></h2>
+    <p>Este es el nuevo módulo completo:</p>
+    <pre><code class="language-nix">{ ... }:
+
+{
+  services.openssh.enable = true;
+  networking.firewall.allowedTCPPorts = [ 22 ];
+}</code></pre>
+    <ul class="checklist">
+      <li><code>{ ... }:</code> sigue siendo una función de módulo; acepta los argumentos proporcionados por el module system, aunque no necesita nombrar ninguno.</li>
+      <li>El cuerpo aporta dos definitions para options ya declaradas por NixOS.</li>
+      <li>El archivo no declara una option propia ni activa nada por existir en el disco.</li>
+    </ul>
+  </section>
+
+  <section id="imports" class="card">
+    <h2>5. Incluye el módulo explícitamente</h2>
+    <p><code>configuration.nix</code> selecciona los módulos adicionales mediante <code>imports</code>:</p>
+    <pre><code class="language-nix">{ ... }:
+
+{
+  imports = [
+    ./modules/ssh.nix
+  ];
+
+  networking.hostName = "homeserver-lab";
+  time.timeZone = "America/Bogota";
+
+  # Valor fijo para este laboratorio; no copiar sobre otro sistema.
+  system.stateVersion = "24.11";
+}</code></pre>
+    <ul class="checklist">
+      <li><code>imports</code> contiene una lista de módulos que participarán en la evaluación.</li>
+      <li><code>./modules/ssh.nix</code> es una ruta relativa a este <code>configuration.nix</code>.</li>
+      <li>El module system carga el módulo y le proporciona sus argumentos.</li>
+      <li>La posición en la lista no significa “el último archivo sobrescribe al anterior” como ocurriría con <code>//</code>; cada option conserva sus reglas de combinación.</li>
+    </ul>
+    <p>Antes de continuar, responde: si eliminas la entrada de <code>imports</code> pero dejas <code>ssh.nix</code> en el directorio, ¿participará ese archivo?</p>
+    <details>
+      <summary>Mostrar respuesta</summary>
+      <p id="a1">No. La existencia del archivo no lo registra automáticamente. Debe ser incluido por <code>imports</code> o entregado al evaluador por otro módulo.</p>
+    </details>
+  </section>
+
+  <section id="pipeline" class="card">
+    <h2>6. Sigue el recorrido completo</h2>
+    <pre><code class="language-plaintext">configuration.nix
+  ├─ definitions del host
+  └─ imports ──> modules/ssh.nix
+                       └─ definitions de SSH
+                              ↓
+               módulos base de NixOS
+                              +
+                 combinación y validación
+                              ↓
+                         config final</code></pre>
+    <p><code>configuration.nix</code> también es un módulo. <code>ssh.nix</code> no es un archivo subordinado que produzca un segundo sistema: ambos participan en una sola evaluación y contribuyen al mismo <code>config</code>.</p>
+  </section>
+
+  <section id="import-vs-imports" class="card">
+    <h2>7. No confundas <code>import</code> con <code>imports</code></h2>
+    <pre><code class="language-plaintext">import   → builtin del lenguaje Nix
+imports  → atributo especial del module system</code></pre>
+    <p><code>import ./archivo.nix</code> evalúa una expresión Nix inmediatamente y devuelve su valor. Puede devolver un string, una lista, un attribute set o una función.</p>
+    <p><code>imports = [ ./modules/ssh.nix ];</code> declara qué módulos adicionales debe procesar el module system. Este se ocupa de cargarlos, proporcionar argumentos y combinar sus definitions.</p>
+    <p>Una analogía limitada con TypeScript sería registrar providers antes de evaluar una configuración:</p>
+    <pre><code class="language-typescript">const selectedModules = [baseModule, sshModule];
+const config = evaluateModules(selectedModules);</code></pre>
+    <p>No equivale a un ES module import ni a object spread. La analogía solo representa “seleccionar varios contributors y obtener un resultado conjunto”.</p>
+    <details>
+      <summary>Comprobar la diferencia</summary>
+      <p id="a2">El <code>import</code> de <code>evaluate.nix</code> pertenece al lenguaje y obtiene la función evaluadora de NixOS. El <code>imports</code> de <code>configuration.nix</code> pertenece a la estructura de los módulos y añade <code>ssh.nix</code> a esa evaluación.</p>
+    </details>
+  </section>
+
+  <section id="canonical-exercise" class="exercise">
+    <h2>8. Predice el resultado modular</h2>
+    <p>Antes de ejecutar, predice los cuatro valores. Pregunta clave: ¿mover las dos definitions a otro archivo debería modificar alguno?</p>
+    <pre><code class="language-bash">cd /workspace/lab/lesson-0005
+nix-instantiate --eval --strict evaluate.nix</code></pre>
+    <details>
+      <summary>Comparar después de ejecutar</summary>
+      <pre id="a3"><code class="language-plaintext">{ allowedTCPPorts = [ 22 ]; hostName = "homeserver-lab"; sshEnabled = true; timeZone = "America/Bogota"; }</code></pre>
+    </details>
+    <p>Si coincide, comprobaste una refactorización de configuración: cambió la organización, pero no los valores observados.</p>
+  </section>
+
+  <section id="missing-import-exercise" class="exercise">
+    <h2>9. Comprueba que un archivo no se carga por existir</h2>
+    <p><code>configuration-without-ssh-import.nix</code> conserva las definitions del host, pero no contiene <code>imports</code>. El archivo <code>modules/ssh.nix</code> sigue presente.</p>
+    <p>Predice <code>sshEnabled</code> y <code>allowedTCPPorts</code> antes de ejecutar:</p>
+    <pre><code class="language-bash">cd /workspace/lab/lesson-0005
+nix-instantiate --eval --strict evaluate-without-ssh-import.nix</code></pre>
+    <details>
+      <summary>Mostrar respuesta</summary>
+      <div id="a4">
+        <pre><code class="language-plaintext">{ allowedTCPPorts = [ ]; sshEnabled = false; }</code></pre>
+        <p>Sin importar el módulo, sus definitions no participan. El module system utiliza los defaults declarados por las options de OpenSSH y del firewall.</p>
+      </div>
+    </details>
+  </section>
+
+  <section id="static-imports" class="card">
+    <h2>10. Una regla para evitar un callejón sin salida</h2>
+    <p>La lista de módulos debe conocerse antes de producir el <code>config</code> final. Por ahora usa rutas literales como esta:</p>
+    <pre><code class="language-nix">{ ... }:
+
+{
+  imports = [
+    ./modules/ssh.nix
+  ];
+}</code></pre>
+    <p>No intentes decidir esta lista consultando <code>config.services...</code>: ese <code>config</code> depende precisamente de cuáles módulos fueron seleccionados. Más adelante aprenderás configuración condicional dentro de un módulo; no hace falta para separar archivos.</p>
+  </section>
+
+  <section id="final-recall" class="recall">
+    <h2>Recuperación final</h2>
+    <p>Sin mirar atrás, explica:</p>
+    <ol>
+      <li>por qué <code>ssh.nix</code> no produce efecto solo por existir;</li>
+      <li>qué hace <code>imports</code>;</li>
+      <li>por qué el resultado canónico permanece igual después de separar el archivo;</li>
+      <li>en qué se diferencia del builtin <code>import</code>.</li>
+    </ol>
+    <details>
+      <summary>Mostrar respuesta</summary>
+      <p id="a5"><code>ssh.nix</code> solo participa cuando otro módulo lo incluye mediante <code>imports</code>. El module system carga todos los módulos seleccionados, les proporciona argumentos y combina y valida sus definitions para producir un único <code>config</code>. Como las definitions de OpenSSH y del puerto siguen siendo las mismas, el resultado canónico no cambia. En cambio, el builtin <code>import</code> es una operación general del lenguaje que evalúa un archivo y devuelve su valor.</p>
+    </details>
+  </section>
+
+  <section id="safety-next-step" class="card">
+    <h2>Seguridad y siguiente paso</h2>
+    <pre><code class="language-plaintext">separar y evaluar ≠ construir ≠ activar</code></pre>
+    <p>Los comandos de esta lección solo evalúan archivos dentro del laboratorio. No ejecutan <code>nixos-rebuild</code>, no cambian una generación y no se conectan a tu servidor.</p>
+    <p>Cuando completes los ejercicios, vuelve al chat con tus dos predicciones, los dos resultados reales y tu explicación de <code>import</code> frente a <code>imports</code>. El paso posterior será aprender una operación local y segura para comprobar una configuración antes de activarla.</p>
+  </section>
+
+  <section id="sources-navigation" class="card small">
+    <h2>Fuentes y navegación</h2>
+    <ul>
+      <li><a href="https://nixos.org/manual/nixos/stable/#sec-writing-modules">NixOS Manual — Writing NixOS Modules</a></li>
+      <li><a href="https://nix.dev/tutorials/module-system/deep-dive.html#splitting-modules">nix.dev — Splitting modules</a></li>
+      <li><a href="../reference/0006-modulos-nixos-imports-cheatsheet.html">Referencia 0006 — Módulos NixOS e <code>imports</code></a></li>
+      <li><a href="0004-leer-y-evaluar-configuration-nix.html">← Volver a la lección 0004</a></li>
+    </ul>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/prism.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

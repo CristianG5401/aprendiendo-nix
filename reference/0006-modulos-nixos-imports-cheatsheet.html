@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Referencia — Módulos NixOS e imports</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/themes/prism-okaidia.min.css">
+  <link rel="stylesheet" href="../assets/teach.css">
+</head>
+<body>
+<main>
+  <p class="kicker">Referencia rápida</p>
+  <h1>Módulos NixOS e <code>imports</code></h1>
+  <p class="subtitle">Cómo separar una configuración en archivos que participan en una sola evaluación.</p>
+
+  <section class="card" id="mapa">
+    <h2>Mapa mínimo</h2>
+    <pre><code class="language-plaintext">configuration.nix
+└── imports
+    └── modules/ssh.nix
+             ↓
+       module system
+             ↓
+         config final</code></pre>
+    <p>Separar un módulo cambia la organización. Si conserva las mismas definitions, no tiene por qué cambiar el resultado evaluado.</p>
+  </section>
+
+  <section class="card" id="configuration">
+    <h2>Módulo principal</h2>
+    <pre><code class="language-nix">{ ... }:
+
+{
+  imports = [
+    ./modules/ssh.nix
+  ];
+
+  networking.hostName = "homeserver-lab";
+  system.stateVersion = "24.11";
+}</code></pre>
+    <p>La ruta es relativa al archivo que contiene <code>imports</code>. La lista selecciona módulos; no expresa un orden de sobrescritura como <code>//</code>.</p>
+  </section>
+
+  <section class="card" id="module">
+    <h2>Módulo importado</h2>
+    <pre><code class="language-nix">{ ... }:
+
+{
+  services.openssh.enable = true;
+  networking.firewall.allowedTCPPorts = [ 22 ];
+}</code></pre>
+    <p>El module system proporciona los argumentos de la función y combina sus definitions con las de los demás módulos.</p>
+  </section>
+
+  <section class="card" id="difference">
+    <h2><code>import</code> frente a <code>imports</code></h2>
+    <ul class="checklist">
+      <li><code>import ./file.nix</code>: builtin del lenguaje; evalúa el archivo y devuelve cualquier valor Nix.</li>
+      <li><code>imports = [ ./module.nix ];</code>: atributo especial de un módulo; incorpora módulos a la evaluación conjunta.</li>
+      <li>No invoques manualmente un módulo solo para reemplazar <code>imports</code>; el module system es quien debe proporcionar sus argumentos y procesar su estructura.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="rules">
+    <h2>Reglas prácticas</h2>
+    <ul class="checklist">
+      <li>Un archivo no participa solo por existir.</li>
+      <li>Usa una ruta literal para comenzar: <code>./modules/ssh.nix</code>.</li>
+      <li>No calcules <code>imports</code> a partir de <code>config</code>; la selección ocurre antes del resultado final.</li>
+      <li>Agrupa definitions por capacidad: SSH, backups, monitoring o networking.</li>
+      <li>Comprueba el <code>config</code> evaluado después de mover definitions.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="verify">
+    <h2>Verificación del laboratorio</h2>
+    <pre><code class="language-bash">cd /workspace/lab/lesson-0005
+nix-instantiate --eval --strict evaluate.nix
+nix-instantiate --eval --strict evaluate-without-ssh-import.nix</code></pre>
+    <p>El primer comando debe conservar SSH y el puerto 22. El segundo demuestra que un módulo no importado no aporta definitions.</p>
+  </section>
+
+  <section class="card" id="errors">
+    <h2>Errores frecuentes</h2>
+    <ul class="checklist">
+      <li>Crear <code>ssh.nix</code> y olvidar añadirlo a <code>imports</code>.</li>
+      <li>Resolver una ruta relativa desde el directorio de la terminal en vez de desde el archivo Nix.</li>
+      <li>Confundir la lista de módulos con concatenación de attribute sets.</li>
+      <li>Esperar que la última entrada de <code>imports</code> sobrescriba automáticamente las anteriores.</li>
+      <li>Intentar decidir los imports consultando el <code>config</code> que todavía se está formando.</li>
+    </ul>
+  </section>
+
+  <section class="card small">
+    <h2>Fuentes primarias</h2>
+    <ul>
+      <li><a href="https://nixos.org/manual/nixos/stable/#sec-writing-modules">NixOS Manual — Writing NixOS Modules</a></li>
+      <li><a href="https://nix.dev/tutorials/module-system/deep-dive.html#splitting-modules">nix.dev — Splitting modules</a></li>
+    </ul>
+  </section>
+
+  <nav aria-label="Referencias relacionadas">
+    <a href="./0005-configuration-nix-cheatsheet.html">← <code>configuration.nix</code> y options</a>
+    · <a href="../lessons/0005-separar-openssh-con-imports.html">Lección 0005</a>
+  </nav>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/prism.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

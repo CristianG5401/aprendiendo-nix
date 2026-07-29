@@ -38,6 +38,10 @@
    - Uso: comprobar el nombre, tipo, default y descripción de una opción antes de añadirla.
    - Motivo: índice oficial y práctico de las opciones declaradas por los módulos NixOS.
 
+10. [nix.dev — Module system: splitting modules](https://nix.dev/tutorials/module-system/deep-dive.html#splitting-modules)
+    - Uso: lección 0005 sobre separar capacidades e incorporarlas mediante `imports`.
+    - Motivo: ejemplo oficial de cómo varios archivos contribuyen a una sola configuración evaluada.
+
 ## Comunidades / sabiduría práctica
 
 - [NixOS Discourse](https://discourse.nixos.org/)

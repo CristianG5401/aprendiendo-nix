@@ -30,6 +30,13 @@ cd /workspace/lab/lesson-0002
 nix-instantiate --eval --strict basics.nix
 ```
 
+Para evaluar la configuración modular de la lección 0005:
+
+```bash
+cd /workspace/lab/lesson-0005
+nix-instantiate --eval --strict evaluate.nix
+```
+
 ## Ejecutar verificación rápida
 
 Desde el host:
@@ -42,9 +49,11 @@ docker compose exec nix sh /workspace/lab/smoke-test.sh
 Ese script verifica:
 
 1. que Nix responde con `nix --version`;
-2. que puede evaluar `lesson-0002/basics.nix`;
-3. que puede entrar al `shell.nix` de la lección 0001;
-4. que `jq`, `curl` y `git` aparecen dentro de la shell reproducible.
+2. que puede evaluar los ejercicios de las lecciones 0002 y 0003;
+3. que la lección 0004 produce los valores esperados y valida defaults y tipos;
+4. que la lección 0005 conserva el resultado al importar el módulo SSH y usa defaults cuando se omite;
+5. que puede entrar al `shell.nix` de la lección 0001;
+6. que `jq`, `curl` y `git` aparecen dentro de la shell reproducible.
 
 ## Apagar el laboratorio
 
