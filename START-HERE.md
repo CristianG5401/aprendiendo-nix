@@ -67,13 +67,11 @@ docker compose exec nix sh /workspace/lab/smoke-test.sh
    - [RESOURCES.md](./RESOURCES.md)
    - Ahí están las fuentes primarias: nix.dev, manual de Nix y manual de Nixpkgs.
 
-## Después de completar la lección 0005
+## Estado después de la lección 0005
 
-- Vuelve al chat y dime: `completé la lección 0005`.
-- Incluye tus predicciones y los resultados reales de las evaluaciones con y sin el módulo SSH importado.
-- Explica con tus palabras la diferencia entre `import` e `imports`.
-- Si falló algo, pega el error exacto.
-- Siguiente tema sugerido: comprobar localmente una configuración antes de activarla.
+- Lección 0005 completada: módulos importables y diferencia entre `import` e `imports` demostrados.
+- Siguiente tema: comprobar y construir localmente una configuración antes de aprender a activarla.
+- Ningún paso de la próxima lección se ejecutará sobre el servidor real.
 
 ## Comando útil para abrir la lección actual
 
