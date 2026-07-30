@@ -42,6 +42,14 @@
     - Uso: lección 0005 sobre separar capacidades e incorporarlas mediante `imports`.
     - Motivo: ejemplo oficial de cómo varios archivos contribuyen a una sola configuración evaluada.
 
+11. [NixOS Manual — Building Specific Parts of NixOS](https://nixos.org/manual/nixos/stable/)
+    - Uso: lección 0006 sobre seleccionar y construir `config.system.build.etc` sin realizar un sistema completo.
+    - Motivo: documentación oficial de los outputs construibles expuestos por una configuración NixOS evaluada.
+
+12. [Nix 2.34.7 Manual — `nix-build`](https://nix.dev/manual/nix/latest/command-ref/nix-build.html)
+    - Uso: lección 0006 sobre `--dry-run`, `--no-out-link` y `-o result-etc`.
+    - Motivo: referencia oficial del comando que realiza derivations y crea out-links.
+
 ## Comunidades / sabiduría práctica
 
 - [NixOS Discourse](https://discourse.nixos.org/)
