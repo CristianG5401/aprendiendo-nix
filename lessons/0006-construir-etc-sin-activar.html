@@ -119,6 +119,7 @@ nix-build build-etc.nix \
   <section id="build" class="exercise">
     <h2>8. Realiza el build sin activar el sistema</h2>
     <p>Antes de ejecutar, formula tres predicciones: ¿dónde quedará el artifact real?, ¿<code>result-etc</code> será una copia o un symlink?, ¿cambiará el <code>/etc</code> que usa el contenedor?</p>
+    <p>El primer build real puede tardar, usar la red y ocupar cerca de 1 GiB adicional en el Nix store persistente; esa cifra es una estimación, no una promesa.</p>
     <pre><code class="language-bash">cd /workspace/lab/lesson-0006
 nix-build build-etc.nix \
   -o result-etc</code></pre>
