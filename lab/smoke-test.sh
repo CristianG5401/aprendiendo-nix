@@ -137,10 +137,29 @@ printf '%s\n' "$actual_lesson_0005_without_ssh_output"
 
 echo
 
+echo "== Build static /etc tree from lesson 0006 =="
+nix-build --no-out-link /workspace/lab/lesson-0006/build-etc.nix
+
+echo
+echo "== Inspect static /etc tree from lesson 0006 =="
+expected_lesson_0006_output='{ hostName = "homeserver-lab\n"; sshdConfigExists = true; }'
+actual_lesson_0006_output="$(nix-instantiate --eval --strict /workspace/lab/lesson-0006/inspect-built-etc.nix)"
+
+if [ "$actual_lesson_0006_output" != "$expected_lesson_0006_output" ]; then
+  echo "Lesson 0006 /etc inspection does not match the canonical result." >&2
+  printf 'Expected: %s\n' "$expected_lesson_0006_output" >&2
+  printf 'Actual:   %s\n' "$actual_lesson_0006_output" >&2
+  exit 1
+fi
+
+printf '%s\n' "$actual_lesson_0006_output"
+
+echo
+
 echo "== Enter shell.nix from lesson 0001 and test tools =="
 cd /workspace/lab/lesson-0001
 nix-shell --run 'echo "LAB_NAME=$LAB_NAME"; command -v jq; jq --version; command -v curl; command -v git'
 
 echo
 
-echo "Smoke test OK: Nix evaluó las lecciones 0002 a 0005, verificó defaults, tipos e imports, y entró al shell.nix."
+echo "Smoke test OK: Nix evaluó las lecciones 0002 a 0005, construyó e inspeccionó el /etc estático de la lección 0006 y entró al shell.nix."
