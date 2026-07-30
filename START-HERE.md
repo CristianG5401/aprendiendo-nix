@@ -55,30 +55,36 @@ docker compose exec nix sh /workspace/lab/smoke-test.sh
    - [Lección 0005 — Separar OpenSSH con `imports`](./lessons/0005-separar-openssh-con-imports.html)
    - Objetivo: extraer una capacidad a un módulo NixOS importable sin cambiar el `config` final.
 
-7. **Usa las referencias rápidas cuando te atasques**
+7. **Haz la sexta lección**
+   - [Lección 0006 — Construir `/etc` sin activar NixOS](./lessons/0006-construir-etc-sin-activar.html)
+   - Objetivo: convertir `config.system.build.etc` en un artifact del Nix store, inspeccionarlo y distinguir construir de activar.
+
+8. **Usa las referencias rápidas cuando te atasques**
    - [Referencia — `shell.nix` básico](./reference/0001-shell-nix-cheatsheet.html)
    - [Referencia — lenguaje Nix mínimo](./reference/0002-nix-language-minimum-cheatsheet.html)
    - [Referencia — operadores de composición](./reference/0003-operadores-composicion-cheatsheet.html)
    - [Referencia — funciones, argumentos e imports](./reference/0004-funciones-argumentos-imports-cheatsheet.html)
    - [Referencia — `configuration.nix` y opciones NixOS](./reference/0005-configuration-nix-cheatsheet.html)
    - [Referencia — módulos NixOS e `imports`](./reference/0006-modulos-nixos-imports-cheatsheet.html)
+   - [Referencia — evaluar, construir y activar](./reference/0007-evaluar-construir-activar-cheatsheet.html)
 
-8. **Consulta fuentes oficiales**
+9. **Consulta fuentes oficiales**
    - [RESOURCES.md](./RESOURCES.md)
    - Ahí están las fuentes primarias: nix.dev, manual de Nix y manual de Nixpkgs.
 
-## Estado después de la lección 0005
+## Estado al comenzar la lección 0006
 
 - Lección 0005 completada: módulos importables y diferencia entre `import` e `imports` demostrados.
-- Siguiente tema: comprobar y construir localmente una configuración antes de aprender a activarla.
-- Ningún paso de la próxima lección se ejecutará sobre el servidor real.
+- Decisión de progresión: construir primero el `/etc` estático; la VM NixOS queda para la siguiente etapa.
+- Objetivo actual: distinguir evaluación, build, artifact y activación sin modificar un sistema en ejecución.
+- Ningún paso de esta lección se ejecutará sobre el servidor real.
 
 ## Comando útil para abrir la lección actual
 
 Si tienes entorno gráfico:
 
 ```bash
-xdg-open ~/estudio/linux/nix/lessons/0005-separar-openssh-con-imports.html
+xdg-open ~/estudio/linux/nix/lessons/0006-construir-etc-sin-activar.html
 ```
 
 Si estás por SSH o TUI, puedes inspeccionarla con:
@@ -91,7 +97,7 @@ python3 -m http.server 8000
 Luego abre desde otro equipo de tu red:
 
 ```text
-http://IP_DEL_SERVIDOR:8000/lessons/0005-separar-openssh-con-imports.html
+http://IP_DEL_SERVIDOR:8000/lessons/0006-construir-etc-sin-activar.html
 ```
 
 ## Regla del curso

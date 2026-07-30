@@ -13,3 +13,6 @@
 - Meta actual: configurar un pequeño servidor NixOS empezando por NixOS normal, después Flakes y finalmente Dendritic Pattern sobre `flake-parts` cuando aporte valor.
 - El servidor es accesible por SSH; validar primero localmente o en una VM y no ejecutar operaciones remotas sin autorización explícita.
 - Próxima zona de desarrollo: comprobar y construir localmente una configuración NixOS antes de aprender a activarla.
+- Después de comparar la construcción parcial de `config.system.build.etc` con una VM NixOS, Cristian eligió construir primero el `/etc` estático siguiendo la recomendación de mantener una habilidad central por lección; la VM queda para el paso siguiente.
+- Desde la lección 0006, usar un lenguaje más explicativo, paciente y ameno: definir cada término, explicar cada línea y argumento, pedir predicción, mostrar el resultado y explicar por qué ocurrió, sin infantilizar ni comprimir por ahorrar palabras.
+- No registrar derivations, builds o artifacts como aprendidos hasta que Cristian complete las predicciones y los explique con sus propias palabras.

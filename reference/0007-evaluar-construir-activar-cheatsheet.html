@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Referencia — Evaluar, construir y activar NixOS</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/themes/prism-okaidia.min.css">
+  <link rel="stylesheet" href="../assets/teach.css">
+</head>
+<body>
+<main>
+  <p class="kicker">Referencia rápida</p>
+  <h1>Evaluar, construir y activar</h1>
+  <p class="subtitle">Mapa corto para recordar qué produce cada paso y qué no cambia todavía.</p>
+
+  <section id="map" class="card">
+    <h2>Mapa del flujo</h2>
+    <pre><code class="language-plaintext">config evaluado
+  -> derivation (receta)
+  -> build (realización)
+  -> artifact en /nix/store
+  -> result-etc (symlink)
+
+evaluar != construir != activar</code></pre>
+  </section>
+
+  <section id="vocabulary" class="card">
+    <h2>Glosario</h2>
+    <dl>
+      <dt><code>derivation</code></dt>
+      <dd>Receta técnica que describe cómo producir un output; todavía no es el output construido.</dd>
+
+      <dt><code>build</code></dt>
+      <dd>Realización de la receta: Nix reutiliza un binary cache o ejecuta la construcción necesaria.</dd>
+
+      <dt><code>artifact</code></dt>
+      <dd>Resultado concreto del build; aquí, el árbol estático que representa <code>/etc</code>.</dd>
+
+      <dt><code>Nix store</code></dt>
+      <dd><code>/nix/store</code>, donde Nix conserva outputs identificados por paths y tratados como inmutables.</dd>
+
+      <dt><code>symlink</code></dt>
+      <dd>Enlace que apunta al artifact real: <code>result-etc</code> no es otra copia del árbol.</dd>
+    </dl>
+  </section>
+
+  <section id="expression" class="card">
+    <h2>Expresión construible</h2>
+    <p><code>build-etc.nix</code> selecciona del sistema evaluado la derivation que produce el árbol estático de <code>/etc</code>.</p>
+    <pre><code class="language-nix">let
+  evaluatedSystem = import &lt;nixpkgs/nixos&gt; {
+    configuration = ../lesson-0005/configuration.nix;
+  };
+in
+evaluatedSystem.config.system.build.etc</code></pre>
+  </section>
+
+  <section id="commands" class="card">
+    <h2>Tres comandos, en orden</h2>
+    <pre><code class="language-bash">nix-build build-etc.nix --dry-run --no-out-link
+nix-build build-etc.nix -o result-etc
+nix-instantiate --eval --strict inspect-built-etc.nix</code></pre>
+    <ul class="checklist">
+      <li>El dry run calcula el trabajo pendiente, pero no realiza outputs.</li>
+      <li>El build sí asegura que el artifact exista, descargándolo o construyéndolo.</li>
+      <li><code>-o result-etc</code> crea un symlink legible hacia el artifact en el Nix store.</li>
+      <li>El inspector observa dos archivos del artifact; ninguno de estos comandos activa NixOS.</li>
+    </ul>
+  </section>
+
+  <section id="inspection" class="card">
+    <h2>Inspección del artifact</h2>
+    <pre><code class="language-nix">let
+  builtEtc = import ./build-etc.nix;
+in
+{
+  hostName = builtins.readFile "${builtEtc}/etc/hostname";
+  sshdConfigExists = builtins.pathExists "${builtEtc}/etc/ssh/sshd_config";
+}</code></pre>
+    <p>Después del build, el inspector lee el hostname y comprueba que existe la configuración generada para OpenSSH.</p>
+    <pre><code class="language-plaintext">{ hostName = "homeserver-lab\n"; sshdConfigExists = true; }</code></pre>
+  </section>
+
+  <section id="errors" class="card">
+    <h2>Troubleshooting</h2>
+    <ul class="checklist">
+      <li><strong>Red o binary cache:</strong> lee qué URL o path no pudo obtener Nix antes de atribuir el problema a la expresión.</li>
+      <li><strong>Espacio del store:</strong> compara el espacio disponible en <code>/nix</code> con la estimación del dry run.</li>
+      <li><strong>Conflicto con <code>result-etc</code>:</strong> inspecciónalo antes de actuar; no asumas que puede reemplazarse.</li>
+      <li><strong>Evaluación o build fallido:</strong> busca la primera causa concreta; una option inválida puede impedir la derivation y un fallo posterior puede ocurrir al realizarla.</li>
+      <li><strong>Inspección antes del output:</strong> construye primero, porque el inspector lee rutas dentro del artifact.</li>
+    </ul>
+    <pre><code class="language-bash">ls -ld result-etc</code></pre>
+  </section>
+
+  <section id="safety" class="card">
+    <h2>Seguridad</h2>
+    <p><strong>construir no equivale a activar.</strong> Este flujo no modifica <code>/etc</code>, no arranca servicios y no contacta el servidor.</p>
+  </section>
+
+  <section id="sources" class="card small">
+    <h2>Fuentes primarias</h2>
+    <ul>
+      <li><a href="https://nixos.org/manual/nixos/stable/">NixOS Manual — Building Specific Parts of NixOS</a></li>
+      <li><a href="https://nix.dev/manual/nix/latest/command-ref/nix-build.html">Nix 2.34.7 Manual — <code>nix-build</code></a></li>
+    </ul>
+  </section>
+
+  <nav aria-label="Referencias relacionadas">
+    <a href="./0006-modulos-nixos-imports-cheatsheet.html">← Módulos NixOS e <code>imports</code></a>
+    · <a href="../lessons/0006-construir-etc-sin-activar.html">Lección 0006</a>
+  </nav>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/prism.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>
